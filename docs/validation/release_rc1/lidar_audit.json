@@ -1,0 +1,68 @@
+{
+  "bag": "studentProject",
+  "frames": 235,
+  "proposals_before": 1452,
+  "proposals_after": 890,
+  "before_by_class": {
+    "car": 682,
+    "bicycle": 85,
+    "motorcycle": 270,
+    "pedestrian": 236,
+    "trailer": 103,
+    "traffic_cone": 20,
+    "bus": 47,
+    "construction_vehicle": 7,
+    "truck": 2
+  },
+  "after_by_class": {
+    "car": 551,
+    "bicycle": 27,
+    "motorcycle": 103,
+    "pedestrian": 207,
+    "bus": 2
+  },
+  "excluded_by_first_gate": {
+    "detector_score": 371,
+    "outside_release_classes": 130,
+    "point_support": 61
+  },
+  "length_over_7m": {
+    "before": 50,
+    "after": 2
+  },
+  "longest": {
+    "before": {
+      "frame": 108,
+      "label": "trailer",
+      "length_m": 16.432289123535156,
+      "score": 0.2584649324417114,
+      "issue": "outside_release_classes",
+      "box": [
+        12.000267028808594,
+        -22.164106369018555,
+        0.18079811334609985,
+        16.432289123535156,
+        3.1181273460388184,
+        4.042625904083252,
+        -1.1226476430892944
+      ]
+    },
+    "after": {
+      "frame": 123,
+      "label": "bus",
+      "length_m": 13.56536865234375,
+      "score": 0.4954196512699127,
+      "issue": null,
+      "box": [
+        31.238731384277344,
+        50.16588592529297,
+        2.1090219020843506,
+        13.56536865234375,
+        3.1550140380859375,
+        3.8511340618133545,
+        -1.9937821626663208
+      ]
+    }
+  },
+  "scope": "Replay of the same saved detections. No independent detection labels."
+}

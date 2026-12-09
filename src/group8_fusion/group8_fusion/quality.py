@@ -3,6 +3,42 @@
 import numpy as np
 
 
+def lidar_proposal_issues(boxes, scores, labels, names, configuration, points=None):
+    """One rejection reason per box, in gate order. Box size is never altered."""
+    rules = configuration["classes"]
+    floor = float(configuration.get("support_above_bottom_m", 0.2))
+    min_points = int(configuration.get("min_support_points", 0))
+    if points is not None:
+        points = np.asarray(points)[:, :3]
+        points = points[np.isfinite(points).all(axis=1)]
+    reasons = []
+    for box, score, label in zip(boxes, scores, labels):
+        rule = rules.get(names[int(label)])
+        if observation_issue(box, 0.0, None, {}):
+            issue = "invalid_geometry"
+        elif rule is None:
+            issue = "outside_release_classes"
+        elif not np.isfinite(score) or score < rule["min_score"]:
+            issue = "detector_score"
+        elif ((box[3:6] < rule["min_size_m"]) | (box[3:6] > rule["max_size_m"])).any():
+            issue = "class_dimensions"
+        else:
+            issue = None
+            if points is not None and min_points:
+                # Limit rotation to points in the box's vertical interval.
+                # Exclude the lower strip to reduce support from the road.
+                half = box[3:6] / 2
+                delta = points - box[:3]
+                c, s = np.cos(box[6]), np.sin(box[6])
+                inside_z = (delta[:, 2] >= -half[2] + floor) & (delta[:, 2] <= half[2])
+                dx, dy = delta[inside_z, :2].T
+                inside = (np.abs(dx*c + dy*s) <= half[0]) & (np.abs(-dx*s + dy*c) <= half[1])
+                if np.count_nonzero(inside) < min_points:
+                    issue = "point_support"
+        reasons.append(issue)
+    return reasons
+
+
 def observation_issue(box, timestamp, previous, configuration):
     box = np.asarray(box)
     if (

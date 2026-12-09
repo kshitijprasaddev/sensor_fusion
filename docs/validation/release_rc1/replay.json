@@ -1,0 +1,79 @@
+{
+  "scope": "Development bag replay and software execution checks. No independent labels.",
+  "docker_tests": {
+    "passed": 114,
+    "skipped": 1
+  },
+  "ros_smoke": {
+    "pipeline": "neural",
+    "fusion_schema": "group8-query-fusion-v2",
+    "lidar_assignment": "hungarian",
+    "camera_matches": 1,
+    "lidar_proposals_before_gate": 8,
+    "lidar_objects": 6
+  },
+  "bag_results": {
+    "studentProject": {
+      "frames": 235,
+      "skipped_no_lidar": 0,
+      "calibration_status": "approximate",
+      "timestamp_policy": "bag_receipt_time",
+      "latency_ms": {
+        "p50": 370.2453170000126,
+        "p95": 397.7677264000249,
+        "max": 1942.2038710000606
+      },
+      "totals": {
+        "camera_detections": 267,
+        "lidar_objects": 890,
+        "radar_objects": 13351,
+        "camera_matches": 345,
+        "radar_matches": 304,
+        "three_sensor_objects": 304
+      },
+      "fusion_schema": "group8-query-fusion-v2",
+      "fusion_weights_sha256": "45af5f681d1259ba12909ea2e6fe5c35713833b7dfcaa7d165c51c6dd8ffb687",
+      "weights_sha256": "02190707c4789e15bbbdbadffa5c8609d10ebb3bf574e967215343e9ccfb7710",
+      "lidar_gate_counts": {
+        "lidar_proposals_before_gate": 1452,
+        "lidar_rejected_score": 371,
+        "lidar_rejected_class": 130,
+        "lidar_rejected_dimensions": 0,
+        "lidar_rejected_support": 61,
+        "lidar_rejected_invalid": 0
+      },
+      "skateboard_labeled_fused": 0
+    },
+    "studentProject1": {
+      "frames": 162,
+      "skipped_no_lidar": 0,
+      "calibration_status": "approximate",
+      "timestamp_policy": "bag_receipt_time",
+      "latency_ms": {
+        "p50": 377.6148705000537,
+        "p95": 838.8619891000285,
+        "max": 973.3896430000186
+      },
+      "totals": {
+        "camera_detections": 177,
+        "lidar_objects": 419,
+        "radar_objects": 9770,
+        "camera_matches": 148,
+        "radar_matches": 50,
+        "three_sensor_objects": 50
+      },
+      "fusion_schema": "group8-query-fusion-v2",
+      "fusion_weights_sha256": "45af5f681d1259ba12909ea2e6fe5c35713833b7dfcaa7d165c51c6dd8ffb687",
+      "weights_sha256": "02190707c4789e15bbbdbadffa5c8609d10ebb3bf574e967215343e9ccfb7710",
+      "lidar_gate_counts": {
+        "lidar_proposals_before_gate": 823,
+        "lidar_rejected_score": 274,
+        "lidar_rejected_class": 114,
+        "lidar_rejected_dimensions": 0,
+        "lidar_rejected_support": 16,
+        "lidar_rejected_invalid": 0
+      },
+      "skateboard_labeled_fused": 0
+    }
+  }
+}

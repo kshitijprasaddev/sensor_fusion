@@ -2,7 +2,8 @@
 
 from types import SimpleNamespace
 import numpy as np
-from group8_fusion.quality import observation_issue, instance_points
+from group8_fusion.assignment import assign_with_abstention
+from group8_fusion.quality import instance_points, lidar_proposal_issues, observation_issue
 
 
 def test_short_gap_position_jump_is_rejected_without_clipping_the_box():
@@ -60,3 +61,31 @@ def test_sam_reset_clears_prompt_capacity_counters_with_memory():
     tracker.reset()
     assert tracker.capacity_rejections == tracker.next_slot == 0
     assert not tracker.predictor.memory_bank and not tracker.predictor.obj_idx_set
+
+
+def test_assignment_prefers_best_global_pairing_and_can_leave_objects_unmatched():
+    scores = np.array([[.70, .29], [.68, .01], [.20, .79]])
+    compatible = np.array([[1, 1], [1, 1], [1, 0]], dtype=bool)
+    result = assign_with_abstention(scores, np.array([.01, .21, .01]), compatible, .25)
+    assert result.tolist() == [1, 0, -1]
+
+
+def test_assignment_respects_null_score_and_empty_candidates():
+    assert assign_with_abstention(np.array([[.4]]), np.array([.6]),
+                                 np.ones((1, 1), bool), .3).tolist() == [-1]
+    assert assign_with_abstention(np.empty((2, 0)), np.ones(2),
+                                 np.empty((2, 0), bool), .3).tolist() == [-1, -1]
+
+
+def test_proposal_gate_checks_box_dimensions_and_uses_yaw_for_point_support():
+    rules = {"min_support_points": 2, "support_above_bottom_m": .2, "classes": {
+        "car": {"min_score": .3, "min_size_m": [2, 1, 1], "max_size_m": [6, 3, 3]},
+    }}
+    rotated = [0, 0, 0, 4, 1.5, 2, np.pi / 2]
+    boxes = np.array([rotated, [10, 0, 0, 4, 2, 2, 0], [0, 0, 0, 11, 2, 2, 0], rotated, rotated])
+    points = np.array([[0, -1.5, 0], [0, 1.5, 0], [10, 0, -.99], [10, .2, -.9]])
+    before = boxes.copy()
+    assert lidar_proposal_issues(boxes, [.5, .5, .5, .29, .75], [0, 0, 0, 0, 1],
+                                 ["car", "trailer"], rules, points) == [
+        None, "point_support", "class_dimensions", "detector_score", "outside_release_classes"]
+    assert np.array_equal(before, boxes)

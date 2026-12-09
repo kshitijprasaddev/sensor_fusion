@@ -11,7 +11,8 @@ from .robust_fusion import load_fusion_model
 from .neural_models import VoxelNeXtDetector, SAMMemoryTracker
 from .perception import Object3D
 from .processor import Processor
-from .quality import observation_issue
+from .assignment import assign_with_abstention
+from .quality import lidar_proposal_issues, observation_issue
 
 
 class NeuralProcessor:
@@ -28,6 +29,9 @@ class NeuralProcessor:
         training_features=False,
     ):
         self.cfg = cfg
+        self.association = cfg["neural"]["fusion"].get("assignment", "independent")
+        if self.association not in ("independent", "hungarian"):
+            raise ValueError(f"Unknown LiDAR assignment: {self.association}")
         self.camera_from_lidar = np.linalg.inv(lidar_from_camera)
         self.lidar_from_radar = lidar_from_radar
         self.K = np.asarray(cfg["camera"]["K"]).reshape(3, 3)
@@ -86,6 +90,16 @@ class NeuralProcessor:
         boxes = self.detector.detect(image)
         visual = self.visual_tracker.update(image, boxes)
         detections = self.lidar_detector.detect(lidar)
+        proposal_gate = self.cfg["neural"]["lidar"].get("proposal_gate")
+        issues = []
+        if proposal_gate is not None:
+            issues = lidar_proposal_issues(
+                detections["boxes"], detections["scores"], detections["labels"],
+                detections["names"], proposal_gate, lidar,
+            )
+            keep = np.array([issue is None for issue in issues], dtype=bool)
+            detections = {key: value[keep] if key != "names" else value
+                          for key, value in detections.items()}
         raw = np.empty((0, 5), np.float32) if radar is None else radar
         record = pack_features(
             visual,
@@ -98,6 +112,7 @@ class NeuralProcessor:
             image.shape[0],
         )
         record["time"] = np.array(timestamp)
+        record["lidar_gate_issues"] = issues
         return record, visual, boxes
 
     def infer_record(self, record):
@@ -106,37 +121,47 @@ class NeuralProcessor:
             raise RuntimeError("Untrained fusion is disabled")
         if not len(record["query"]):
             return [], {}
-        tensor = lambda key: torch.as_tensor(
-            record[key], dtype=torch.float32, device="cuda"
-        )
+        device = next(self.network.parameters()).device
+        tensor = lambda key: torch.as_tensor(record[key], dtype=torch.float32, device=device)
         with torch.inference_mode():
             fused, la, ra = self.network(
                 tensor("query"), tensor("lidar"), tensor("radar"), tensor("pair")
             )
             lp = la.cpu().numpy()
             rp = ra.cpu().numpy()
-            selected = lp.argmax(1)
-            # Confidence and null-token rejection prevent forced associations.
+            timestamp = float(record["time"])
+            bad_rows = ~np.isfinite(lp).all(1) | ~np.isfinite(rp).all(1)
+            threshold = self.cfg["neural"]["fusion"]["min_confidence"]
+            quality = self.cfg["neural"].get("quality", {})
+            rejected = int(bad_rows.sum())
+            if self.association == "hungarian":
+                eligible = (record["pair"][:, :, 4] > 0) & ~bad_rows[:, None]
+                for j, identifier in enumerate(record["ids"]):
+                    old = self.previous.get(int(identifier))
+                    for index in np.flatnonzero(eligible[j]):
+                        if observation_issue(record["boxes"][index], timestamp, old, quality):
+                            rejected += int(lp[j, index] >= threshold and lp[j, index] > lp[j, -1])
+                            eligible[j, index] = False
+                selected = assign_with_abstention(lp[:, :-1], lp[:, -1], eligible, threshold)
+            else:
+                selected = lp.argmax(1)
             positions = []
             previous = []
             times = []
             hidden = []
             accepted = []
-            timestamp = float(record["time"])
-            rejected = 0
             for j, index in enumerate(selected):
-                if not np.isfinite(lp[j]).all() or not np.isfinite(rp[j]).all():
-                    rejected += 1
+                if bad_rows[j]:
                     continue
                 if (
-                    index == len(record["boxes"])
-                    or lp[j, index] < self.cfg["neural"]["fusion"]["min_confidence"]
+                    index < 0 or index == len(record["boxes"])
+                    or lp[j, index] < threshold
                 ):
                     continue
                 identifier = int(record["ids"][j])
                 issue = observation_issue(
                     record["boxes"][index], timestamp, self.previous.get(identifier),
-                    self.cfg["neural"].get("quality", {}),
+                    quality,
                 )
                 if issue is not None:
                     rejected += 1
@@ -152,19 +177,19 @@ class NeuralProcessor:
                 previous.append(old[1] if old else np.zeros(3, np.float32))
                 times.append(dt)
                 hidden.append(
-                    self.hidden.get(identifier, torch.zeros(self.network.dimension, device="cuda"))
-                    if old else torch.zeros(self.network.dimension, device="cuda")
+                    self.hidden.get(identifier, torch.zeros(self.network.dimension, device=device))
+                    if old else torch.zeros(self.network.dimension, device=device)
                 )
                 accepted.append(j)
             if not accepted:
                 self.quality_rejections += rejected
                 return [], {"neural_null_tracks": len(record["ids"]), "rejected_3d_observations": rejected}
-            position = torch.as_tensor(np.asarray(positions), device="cuda")
+            position = torch.as_tensor(np.asarray(positions), device=device)
             velocity, state = self.network.predict_motion(
                 fused[accepted],
                 position,
-                torch.as_tensor(np.asarray(previous), device="cuda"),
-                torch.as_tensor(times, device="cuda"),
+                torch.as_tensor(np.asarray(previous), device=device),
+                torch.as_tensor(times, device=device),
                 torch.stack(hidden),
             )
             velocity = velocity.cpu().numpy()
@@ -247,6 +272,7 @@ class NeuralProcessor:
             (np.abs(points[:, 1]) < 25) & (points[:, 0] > -5) & (points[:, 0] < 65)
         ][::3]
         radar_matches = extra.get("radar_matches", 0)
+        lidar_issues = record.get("lidar_gate_issues", [])
         metrics = {
             "time": timestamp,
             "latency_ms": (time.perf_counter() - started) * 1000,
@@ -270,6 +296,16 @@ class NeuralProcessor:
             "quality_rejections_total": self.quality_rejections,
             **extra,
         }
+        if "lidar_gate_issues" in record and self.cfg.get("neural", {}).get("lidar", {}).get("proposal_gate") is not None:
+            metrics.update(
+                lidar_proposals_before_gate=len(lidar_issues),
+                lidar_rejected_score=lidar_issues.count("detector_score"),
+                lidar_rejected_class=lidar_issues.count("outside_release_classes"),
+                lidar_rejected_dimensions=lidar_issues.count("class_dimensions"),
+                lidar_rejected_support=lidar_issues.count("point_support"),
+                lidar_rejected_invalid=lidar_issues.count("invalid_geometry"),
+                lidar_assignment=self.association,
+            )
         # Camera masks/IDs remain visible even when no valid 3D observation exists.
         return {
             "objects": [t.object for t in tracks],

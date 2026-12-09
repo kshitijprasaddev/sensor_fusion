@@ -58,6 +58,10 @@ Accelerated excerpt from the actual neural v2 RViz session.
 
 ## Run the neural demo on this workstation
 
+For the December release candidate with LiDAR proposal gates and one-to-one
+matching, use `./scripts/run.sh release-demo`. The [release notes](docs/RELEASE_CANDIDATE.md)
+explain the design, measurements and reproduction commands.
+
 The checkout is `/home/kshitij0/sensor_fusion`. Models and images have already
 been prepared locally. Use a graphical Ubuntu terminal:
 

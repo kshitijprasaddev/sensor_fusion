@@ -7,7 +7,13 @@ if [[ $# -gt 0 ]]; then shift; fi
 ai_mode=0
 mid_mode=0
 birdseye=0
-if [[ "$command" == mid-* ]]; then
+release_mode=0
+if [[ "$command" == release-* ]]; then
+  ai_mode=1
+  release_mode=1
+  image="${FUSION_IMAGE:-group8-sensor-fusion:ai}"
+  command="${command#release-}"
+elif [[ "$command" == mid-* ]]; then
   ai_mode=1
   mid_mode=1
   image="${FUSION_IMAGE:-group8-sensor-fusion:ai}"
@@ -27,7 +33,12 @@ if [[ "$command" == build ]]; then
   fi
   exec docker build --progress=plain -t "$image" . "$@"
 fi
-if [[ "$mid_mode" == 1 && "$command" == demo ]]; then
+if [[ "$release_mode" == 1 && "$command" == demo ]]; then
+  set -- config:=/workspace/sensor_fusion/src/group8_fusion/config/fusion_release.yaml \
+    weights:=/models/yolo11n.engine rate:=0.1 "$@"
+elif [[ "$release_mode" == 1 && "$command" == evaluate ]]; then
+  set -- --config src/group8_fusion/config/fusion_release.yaml --weights /models/yolo11n.engine "$@"
+elif [[ "$mid_mode" == 1 && "$command" == demo ]]; then
   set -- config:=/workspace/sensor_fusion/src/group8_fusion/config/fusion_middle.yaml \
     weights:=/models/yolo11n.engine rate:=0.1 "$@"
 elif [[ "$mid_mode" == 1 && "$command" == evaluate ]]; then
@@ -113,5 +124,5 @@ case "$command" in
     if [[ ! -f "results/$rviz_preferences" ]]; then cp "src/group8_fusion/config/$rviz_source" "results/$rviz_preferences"; fi
     exec docker run "${args[@]}" "$image" ros2 launch group8_fusion demo.launch.py "rviz_config:=/results/$rviz_preferences" "$@" ;;
   shell) exec docker run -it "${args[@]}" "$image" bash ;;
-  *) echo "Usage: $0 {build|prepare|audit|evaluate|test|validate|calibrate|demo|shell|ai-build|ai-prepare|ai-extract|ai-train|ai-train-v1|ai-evaluate|ai-demo|ai-birdseye|ai-test|ai-validate|ai-shell|mid-build|mid-extract|mid-train|mid-evaluate|mid-demo|mid-check|mid-test|mid-validate|mid-shell} [arguments]" >&2; exit 1 ;;
+  *) echo "Usage: $0 {build|prepare|audit|evaluate|test|validate|calibrate|demo|shell|ai-build|ai-prepare|ai-extract|ai-train|ai-train-v1|ai-evaluate|ai-demo|ai-birdseye|ai-test|ai-validate|ai-shell|mid-build|mid-extract|mid-train|mid-evaluate|mid-demo|mid-check|mid-test|mid-validate|mid-shell|release-demo|release-evaluate} [arguments]" >&2; exit 1 ;;
 esac
