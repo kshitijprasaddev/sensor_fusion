@@ -28,26 +28,41 @@ def main():
     p.add_argument('--stride', type=int, default=1)
     p.add_argument('--modality', choices=['all', 'lidar', 'camera_lidar', 'lidar_radar'], default='all')
     p.add_argument('--video', action='store_true')
+    p.add_argument('--evidence', action='store_true', help='Save the rule-based stage clips and matching inputs')
+    p.add_argument('--evidence-start', type=int, default=0, help='First bag frame included in the stage clips')
+    p.add_argument('--evidence-frames', type=int, default=120, help='Maximum number of frames in the stage clips')
     args = p.parse_args()
     if args.stride < 1 or args.limit < 0:
         p.error('stride must be positive and limit nonnegative')
     cfg = load_config(args.config)
-    if cfg.get('pipeline') in ('neural', 'middle') and args.modality != 'all':
-        p.error('Neural profile supports --modality all; use the baseline config for classical ablations')
+    profile = cfg.get('pipeline', 'classical')
+    if profile != 'classical' and args.modality != 'all':
+        p.error('This profile supports --modality all; use the classical config for sensor ablations')
+    if args.evidence and (profile != 'rule_based' or args.evidence_start < 0 or args.evidence_frames < 1):
+        p.error('--evidence requires the rule-based profile, a nonnegative start and a positive frame count')
     if args.weights:
         cfg['model']['weights'] = args.weights
     if args.device:
         cfg['model']['device'] = args.device
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
-    bag = Bag(args.bag)
+    bag = Bag(args.bag, timestamp_policy=cfg['synchronization'].get('timestamp_policy', 'receipt'))
+    if args.evidence and not args.evidence_start < len(bag.index[CAMERA]):
+        bag.close()
+        p.error('--evidence-start must be smaller than the number of camera frames')
+    cfg = bag.configure_camera(cfg)
     detector = CameraDetector(cfg['model']) if args.modality in ('all', 'camera_lidar') else None
     torch_runtime = None
-    if cfg.get('pipeline') in ('neural', 'middle'):
+    if profile in ('neural', 'middle', 'rule_based'):
         import torch as torch_runtime
         torch_runtime.cuda.reset_peak_memory_stats()
     processor = make_processor(cfg, bag.lidar_from('cam0'), bag.lidar_from('radar'), detector)
     rows, track_rows, detector_rows = [], [], []
+    evidence = None
+    if args.evidence:
+        from rule_evidence import EvidenceWriter
+        evidence = EvidenceWriter(out / 'evidence', args.evidence_start, args.evidence_frames,
+                                  step=args.stride, camera_masks=cfg['rule_based'].get('camera_masks', False))
     video = None
     skipped = 0
     tolerance = int(cfg['synchronization']['tolerance_ms'] * 1e6)
@@ -62,13 +77,15 @@ def main():
             skipped += 1
             continue
         img = image_array(msg)
-        result = processor.process(img, cloud_array(lidar[1], processor.lidar_fields),
-                                   cloud_array(radar[1], processor.radar_fields) if radar else None,
-                                   timestamp / 1e9, args.modality)
+        lidar_points = cloud_array(lidar[1], processor.lidar_fields)
+        radar_points = cloud_array(radar[1], processor.radar_fields) if radar else None
+        result = processor.process(img, lidar_points, radar_points, timestamp / 1e9, args.modality)
         metrics = result['metrics']
         metrics.update({'frame': i, 'lidar_delta_ms': (lidar[0] - timestamp) / 1e6,
                         'radar_delta_ms': (radar[0] - timestamp) / 1e6 if radar else None})
         rows.append(metrics)
+        if evidence is not None:
+            evidence.add(i, img, lidar_points, radar_points, processor.lidar_from_radar, result)
         for detection in result.get('detector_objects', []):
             detector_rows.append(dict(frame=i, time=timestamp / 1e9,
                                       box=detection['box'].tolist(), label=detection['label'],
@@ -79,6 +96,8 @@ def main():
                                'vx_relative': float(t.state[2]), 'vy_relative': float(t.state[3]),
                                'label': t.object.label, 'sources': t.object.sources,
                                'measured': t.measured, 'radial_velocity_sensor': t.object.radial_velocity})
+            if hasattr(t, 'state_3d'):
+                track_rows[-1].update(z=float(t.state_3d[2]), vz_relative=float(t.state_3d[5]))
         if i % 50 == 0 or args.video:
             annotated = processor.annotate(img, result)
             if i % 50 == 0:
@@ -93,6 +112,8 @@ def main():
         if len(rows) % 25 == 0:
             print(f'{len(rows)} frames, camera matches={sum(r["camera_matches"] for r in rows)}, '
                   f'radar matches={sum(r["radar_matches"] for r in rows)}', flush=True)
+    if evidence is not None:
+        evidence.close()
     if video:
         video.release()
         subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y',
@@ -108,27 +129,28 @@ def main():
         writer.writeheader()
         writer.writerows(rows)
     (out / 'tracks.json').write_text(json.dumps(track_rows, indent=2) + '\n')
-    if cfg.get('pipeline') == 'middle':
+    if profile in ('middle', 'rule_based'):
         (out / 'detector_objects.json').write_text(json.dumps(detector_rows, indent=2) + '\n')
     weight = Path(cfg['model']['weights'])
     summary = {'bag': Path(args.bag).name, 'modality': args.modality, 'frames': len(rows),
                'skipped_no_lidar': skipped, 'wall_time_s': time.perf_counter() - started,
-               'calibration_status': cfg['camera']['status'], 'timestamp_policy': 'bag_receipt_time',
+               'calibration_status': cfg['camera']['status'],
+               'timestamp_policy': 'bag_receipt_time' if bag.timestamp_policy == 'receipt' else bag.timestamp_policy,
                'configuration': cfg, 'weights_sha256': hashlib.sha256(weight.read_bytes()).hexdigest() if detector else None,
                'latency_ms': dict(zip(['p50', 'p95', 'max'], map(float, np.percentile(
                    [r['latency_ms'] for r in rows], [50, 95, 100])))),
                'totals': {k: sum(r[k] for r in rows) for k in ['camera_detections', 'lidar_objects',
                    'radar_objects', 'camera_matches', 'radar_matches', 'three_sensor_objects']},
                'unique_confirmed_tracks': len({r['id'] for r in track_rows}),
-               'pipeline': cfg.get('pipeline', 'classical'),
+               'pipeline': profile,
                'fusion_schema': getattr(processor, 'fusion_schema', None),
                'fusion_weights_sha256': getattr(processor, 'checkpoint_sha256', None),
                'middle_detector_weights_sha256': getattr(processor, 'middle_checkpoint_sha256', None),
-               'independent_detector_objects': len(detector_rows) if cfg.get('pipeline') == 'middle' else None,
-               'radar_count_unit': 'filtered_points' if cfg.get('pipeline') in ('neural', 'middle') else 'clusters',
+               'independent_detector_objects': len(detector_rows) if profile in ('middle', 'rule_based') else None,
+               'radar_count_unit': 'filtered_points' if profile in ('neural', 'middle', 'rule_based') else 'clusters',
                'torch_peak_allocated_mib': torch_runtime.cuda.max_memory_allocated() / 1024 ** 2 if torch_runtime else None,
-               'memory_boundary': 'PyTorch allocator including encoders, SAM, association and middle head; excludes TensorRT and driver allocations' if torch_runtime else None,
-               'accuracy_metrics': 'Unavailable: no labeled ground truth, true camera intrinsics or ego pose supplied.'}
+               'memory_boundary': 'PyTorch allocator for the active profile; excludes TensorRT and driver allocations' if torch_runtime else None,
+               'accuracy_metrics': 'Unavailable: the ROS recording has no independent reference labels.'}
     (out / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(json.dumps({k: v for k, v in summary.items() if k != 'configuration'}, indent=2))
 

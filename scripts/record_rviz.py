@@ -5,6 +5,7 @@ from datetime import datetime
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 
 
@@ -37,20 +38,26 @@ def main():
     if output.exists():
         parser.error(f'Refusing to overwrite {output}')
     output.parent.mkdir(parents=True, exist_ok=True)
-    command = ['docker', 'run', '--rm', '--init', '--network', 'none',
-               '--user', f'{os.getuid()}:{os.getgid()}',
-               '-e', f'DISPLAY={os.environ["DISPLAY"]}',
-               '-v', '/tmp/.X11-unix:/tmp/.X11-unix:ro',
-               '-v', f'{output.parent}:/recordings']
-    authority = os.environ.get('XAUTHORITY')
-    if authority and Path(authority).is_file():
-        command += ['-e', 'XAUTHORITY=/tmp/host.xauth', '-v', f'{authority}:/tmp/host.xauth:ro']
-    command += ['--entrypoint', 'ffmpeg', os.environ.get('FUSION_IMAGE', 'group8-sensor-fusion:humble'),
-                '-hide_banner', '-nostdin', '-n', '-f', 'x11grab', '-framerate', '15',
+    host_ffmpeg = os.environ.get('FFMPEG') or shutil.which('ffmpeg')
+    target = str(output)
+    if host_ffmpeg:
+        command = [host_ffmpeg]
+    else:
+        command = ['docker', 'run', '--rm', '--init', '--network', 'none',
+                   '--user', f'{os.getuid()}:{os.getgid()}',
+                   '-e', f'DISPLAY={os.environ["DISPLAY"]}',
+                   '-v', '/tmp/.X11-unix:/tmp/.X11-unix:ro',
+                   '-v', f'{output.parent}:/recordings']
+        authority = os.environ.get('XAUTHORITY')
+        if authority and Path(authority).is_file():
+            command += ['-e', 'XAUTHORITY=/tmp/host.xauth', '-v', f'{authority}:/tmp/host.xauth:ro']
+        command += ['--entrypoint', 'ffmpeg', os.environ.get('FUSION_IMAGE', 'group8-sensor-fusion:humble')]
+        target = f'/recordings/{output.name}'
+    command += ['-hide_banner', '-nostdin', '-n', '-f', 'x11grab', '-framerate', '15',
                 '-draw_mouse', '0', '-window_id', window_id, '-i', os.environ['DISPLAY'],
                 '-t', str(args.seconds), '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
                 '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-crf', '24',
-                '-pix_fmt', 'yuv420p', '-movflags', '+faststart', f'/recordings/{output.name}']
+                '-pix_fmt', 'yuv420p', '-movflags', '+faststart', target]
     print(f'Recording {args.seconds:g} seconds to {output}. Keep RViz visible and its size unchanged.', flush=True)
     subprocess.run(command, check=True)
     print(f'Saved {output}')

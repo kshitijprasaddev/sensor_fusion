@@ -1,4 +1,4 @@
-"""Stream supplied bags with common receipt timestamps and a playback clock."""
+"""Stream supplied bags with sensor timestamps and a playback clock."""
 import threading
 import time
 import rclpy
@@ -7,6 +7,7 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
 from rosgraph_msgs.msg import Clock
 from tf2_msgs.msg import TFMessage
 from .bag import Bag, restamp_sensor_cdr
+from .processor import load_config
 
 
 def set_stamp(stamp, nanoseconds):
@@ -17,10 +18,13 @@ class Player(Node):
     def __init__(self):
         super().__init__('group8_bag_player')
         self.declare_parameter('bag', '')
+        self.declare_parameter('config', '')
         self.declare_parameter('rate', 0.5)
         self.declare_parameter('loop', True)
         self.declare_parameter('startup_delay', 4.0)
-        self.bag = Bag(self.get_parameter('bag').value)
+        path = self.get_parameter('config').value
+        sync = load_config(path)['synchronization'] if path else {}
+        self.bag = Bag(self.get_parameter('bag').value, timestamp_policy=sync.get('timestamp_policy', 'receipt'))
         self.rate = float(self.get_parameter('rate').value)
         if self.rate <= 0:
             raise ValueError('Playback rate must be positive')
@@ -43,7 +47,7 @@ class Player(Node):
                 return
             transforms = self.bag.static_transforms()
             self.static_pub.publish(TFMessage(transforms=transforms))
-            self.get_logger().warning('Replay uses BAG RECEIPT timestamps, not acquisition synchronization.')
+            self.get_logger().info(f'Replay timestamp policy: {self.bag.timestamp_policy}')
             while rclpy.ok() and not self.stop.is_set():
                 start_wall = time.monotonic()
                 last_static = 0.0
@@ -60,7 +64,8 @@ class Player(Node):
                     if time.monotonic() - last_static > 1.0:
                         self.static_pub.publish(TFMessage(transforms=transforms))
                         last_static = time.monotonic()
-                    if not self.bag.topics[name][2].startswith('sensor_msgs/msg/'):
+                    message_type = self.bag.topics[name][2]
+                    if not (message_type.startswith('sensor_msgs/msg/') or message_type == 'geometry_msgs/msg/TwistStamped'):
                         raise ValueError(f'Unsupported replay topic without known Header layout: {name}')
                     self.publishers_by_topic[name].publish(restamp_sensor_cdr(raw, timestamp))
                 self.get_logger().info('Playback pass complete')

@@ -33,6 +33,28 @@ def test_humble_track_outputs_serialize():
     assert state['tracks'][0]['sources'] == ['camera', 'lidar']
 
 
+def test_rule_track_outputs_include_measured_xyz_covariance_and_velocity():
+    from group8_fusion.rule_based import Track3D
+
+    adapter = SimpleNamespace(marker_pub=Mock(), detection_pub=Mock(), track_pub=Mock(), processor=SimpleNamespace(cfg={}))
+    obj = Object3D(np.array([10., 1., 2.]), np.array([4., 2., 1.5]), 'car', .9, ['lidar'])
+    obj.yaw, obj.camera_visibility = .2, 'out_of_view'
+    obj.radar_point_indices = np.array([2, 4], int)
+    covariance = np.diag([.2, .3, .7, 1., 2., 3.])
+    covariance[0, 2] = covariance[2, 0] = .05
+    track = Track3D(4, np.array([10., 1., 2., .2, .3, .4]), covariance, obj, 0., 2)
+    FusionNode.publish_objects(adapter, Header(frame_id='velodyne'), [track])
+    message = adapter.detection_pub.publish.call_args.args[0]
+    assert serialize_message(message)
+    pose_covariance = np.array(message.detections[0].results[0].pose.covariance).reshape(6, 6)
+    np.testing.assert_allclose(pose_covariance[:3, :3], covariance[:3, :3])
+    row = json.loads(adapter.track_pub.publish.call_args.args[0].data)['tracks'][0]
+    assert row['velocity_relative_xy'] == [.2, .3]
+    assert row['velocity_relative_xyz'] == [.2, .3, .4]
+    assert row['state_xyz_vxyz'] == [10., 1., 2., .2, .3, .4]
+    assert row['camera_visibility'] == 'out_of_view' and row['radar_point_indices'] == [2, 4]
+
+
 def test_oriented_scene_serializes_and_preserves_real_box_geometry():
     from visualization_msgs.msg import Marker
     from group8_fusion.scene import SceneRenderer

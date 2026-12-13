@@ -195,3 +195,32 @@ def annotate_frame(processor, image, result):
         cv2.LINE_AA,
     )
     return out
+
+
+def annotate_rule_frame(processor, image, result):
+    """Show actual detections, accepted matches and IDs without a status overlay."""
+    out = image.copy()
+    box_ids = {
+        t.object.camera_index: t.id for t in result['tracks']
+        if t.measured and getattr(t.object, 'camera_index', None) is not None
+    }
+    for instance in result.get('visual_tracks', []):
+        mask = instance['mask'].astype(bool)
+        color = np.asarray(track_bgr(instance['id']))
+        out[mask] = (out[mask] * .72 + color * .28).astype(np.uint8)
+    matched = {match['camera_index']: match for match in result['camera_matches']}
+    for index, box in enumerate(result['boxes']):
+        x1, y1, x2, y2 = map(int, box['xyxy'])
+        track_id = box_ids.get(index)
+        color = track_bgr(track_id) if track_id is not None else (70, 210, 255)
+        cv2.rectangle(out, (x1, y1), (x2, y2), color, 3, cv2.LINE_AA)
+        title = f"{box['label']} {box['confidence']:.2f}"
+        if track_id is not None:
+            title = f'#{track_id} {title}'
+        text_tag(out, title, (x1, max(30, y1 - 4)), color)
+        if processor.cfg['visualization'].get('camera_match_rectangles') and index in matched:
+            match = matched[index]
+            px1, py1, px2, py2 = map(int, match['projected_xyxy'])
+            cv2.rectangle(out, (px1, py1), (px2, py2), (224, 185, 71), 2, cv2.LINE_AA)
+            text_tag(out, f"IoU {match['iou']:.2f}", (px1, py2), (224, 185, 71))
+    return out

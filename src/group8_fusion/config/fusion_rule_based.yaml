@@ -1,0 +1,72 @@
+# Pretrained camera/LiDAR perception; explicit rules and 3D Kalman tracking.
+pipeline: rule_based
+camera:
+  width: 1920
+  height: 1200
+  use_bag_camera_info: true
+  status: approximate
+  allow_approximate: true
+  # Fallback for older bags without CameraInfo. New rectified bags use recorded P.
+  K: [1100.0, 0.0, 960.0, 0.0, 1100.0, 600.0, 0.0, 0.0, 1.0]
+model:
+  weights: /models/yolo11n.pt
+  device: '0'
+  imgsz: 640
+  confidence: 0.65
+synchronization:
+  tolerance_ms: 100
+  timestamp_policy: auto
+visualization:
+  show_unclassified: true
+  preview_width: 960
+  range_rings: true
+  reference_z: -1.7
+  projected_boxes: false
+  camera_points: false
+  camera_proposals: true
+  label_size: 0.32
+  detailed_labels: true
+  velocity_min_speed: 1.0
+  velocity_horizon_s: 0.75
+  velocity_max_length: 4.0
+rule_based:
+  camera_masks: false
+  camera_association:
+    min_iou: 0.10
+  lidar:
+    weights: /models/voxelnext_nuscenes.pth
+    confidence: 0.25
+    intensity_scale: 255.0
+    deterministic: true
+    # Same road-user validity limits as fusion_release.yaml. Rejections are
+    # exported with reasons; boxes are never resized to fit a limit.
+    proposal_gate:
+      min_support_points: 3
+      support_above_bottom_m: 0.20
+      classes:
+        car: {min_score: 0.30, min_size_m: [2.4, 1.2, 1.0], max_size_m: [6.8, 2.8, 3.0]}
+        truck: {min_score: 0.40, min_size_m: [3.2, 1.5, 1.3], max_size_m: [16.5, 3.5, 5.0]}
+        bus: {min_score: 0.45, min_size_m: [5.0, 1.8, 1.8], max_size_m: [18.5, 3.6, 5.0]}
+        pedestrian: {min_score: 0.30, min_size_m: [0.2, 0.2, 0.7], max_size_m: [1.5, 1.5, 2.6]}
+        bicycle: {min_score: 0.30, min_size_m: [0.6, 0.2, 0.4], max_size_m: [2.8, 1.4, 2.4]}
+        motorcycle: {min_score: 0.30, min_size_m: [0.8, 0.25, 0.5], max_size_m: [3.4, 1.8, 2.5]}
+  radar:
+    min_range_m: 1.0
+    max_range_m: 65.0
+    max_lateral_m: 30.0
+    max_height_m: 5.0
+    association_gate_m: 2.5
+    max_vertical_difference_m: 2.0
+  tracking:
+    gate_m: 3.0
+    max_age_s: 0.7
+    min_hits: 2
+    acceleration_std_mps2: 3.0
+    measurement_std_m: [0.5, 0.5, 0.7]
+    # 99 percent chi-square gate for three positional degrees of freedom.
+    mahalanobis_gate: 11.345
+    publish_predictions: false
+  sam:
+    weights: /models/sam2.1_t.pt
+    max_objects: 8
+    memory_frames: 3

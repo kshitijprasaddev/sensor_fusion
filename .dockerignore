@@ -12,3 +12,5 @@ __pycache__
 *.mcap
 
 docs/videos/
+docs/final/media/
+tmp/

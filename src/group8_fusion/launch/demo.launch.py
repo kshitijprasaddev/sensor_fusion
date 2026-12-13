@@ -21,7 +21,7 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('rviz_config', default_value=str(share / 'config/fusion.rviz')),
         Node(package='group8_fusion', executable='bag_player', output='screen', parameters=[{
-            'bag': arg('bag'), 'rate': ParameterValue(arg('rate'), value_type=float),
+            'bag': arg('bag'), 'config': arg('config'), 'rate': ParameterValue(arg('rate'), value_type=float),
             'loop': ParameterValue(arg('loop'), value_type=bool), 'startup_delay': 8.0}]),
         Node(package='group8_fusion', executable='fusion_node', output='screen', parameters=[{
             'bag': arg('bag'), 'config': arg('config'), 'weights': arg('weights'),

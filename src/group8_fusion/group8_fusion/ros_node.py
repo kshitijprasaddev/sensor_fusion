@@ -56,9 +56,15 @@ class FusionNode(Node):
             value = self.get_parameter(key).value
             if value:
                 cfg['model'][key] = value
-        bag = Bag(self.get_parameter('bag').value)
-        self.processor = make_processor(cfg, bag.lidar_from('cam0'), bag.lidar_from('radar'), CameraDetector(cfg['model']))
-        bag.close()
+        bag = Bag(self.get_parameter('bag').value,
+                  timestamp_policy=cfg['synchronization'].get('timestamp_policy', 'receipt'))
+        try:
+            cfg = bag.configure_camera(cfg)
+            lidar_from_camera = bag.lidar_from('cam0')
+            lidar_from_radar = bag.lidar_from('radar')
+        finally:
+            bag.close()
+        self.processor = make_processor(cfg, lidar_from_camera, lidar_from_radar, CameraDetector(cfg['model']))
         self.tolerance = int(cfg['synchronization']['tolerance_ms'] * 1e6)
         self.clouds = {LIDAR: deque(maxlen=40), RADAR: deque(maxlen=60)}
         self.images = deque(maxlen=4)
@@ -67,6 +73,9 @@ class FusionNode(Node):
         self.image_pub = self.create_publisher(Image, '/fusion/image', qos_profile_sensor_data)
         self.cloud_pub = self.create_publisher(PointCloud2, '/fusion/nonground', qos_profile_sensor_data)
         self.instance_pub = self.create_publisher(PointCloud2, '/fusion/instance_points', qos_profile_sensor_data)
+        if cfg.get('pipeline') == 'rule_based':
+            self.radar_points_pub = self.create_publisher(PointCloud2, '/fusion/radar_points', qos_profile_sensor_data)
+            self.radar_support_pub = self.create_publisher(PointCloud2, '/fusion/radar_support', qos_profile_sensor_data)
         self.marker_pub = self.create_publisher(MarkerArray, '/fusion/markers', 2)
         self.box_pub = self.create_publisher(MarkerArray, '/fusion/boxes', 2)
         self.motion_pub = self.create_publisher(MarkerArray, '/fusion/motion', 2)
@@ -84,6 +93,8 @@ class FusionNode(Node):
         self.create_timer(0.04, self.process_pending, clock=Clock(clock_type=ClockType.STEADY_TIME))
         if cfg['camera']['status'] != 'calibrated':
             self.get_logger().warning('APPROXIMATE camera intrinsics. Fusion geometry is unverified; any enabled image projection is diagnostic only.')
+        else:
+            self.get_logger().info(f"Camera calibration: {cfg['camera'].get('calibration_source', 'profile')}")
 
     def on_cloud(self, topic, msg):
         queue = self.clouds[topic]
@@ -142,6 +153,11 @@ class FusionNode(Node):
         self.cloud_pub.publish(xyz_cloud(header, result['nonground']))
         points, identifiers = instance_points(result['nonground'], result['tracks'])
         self.instance_pub.publish(instance_cloud(header, points, identifiers))
+        if hasattr(self, 'radar_points_pub'):
+            radar_points = result['radar_points']
+            supported = sorted({int(index) for match in result['radar_associations'] for index in match['point_indices']})
+            self.radar_points_pub.publish(xyz_cloud(header, radar_points))
+            self.radar_support_pub.publish(xyz_cloud(header, radar_points[supported]))
         self.publish_objects(header, result['tracks'])
         self.publish_detector_objects(header, result.get('detector_objects', []))
         self.proposal_pub.publish(self.scene.proposals(header, result.get('lidar_proposals', [])))
@@ -196,12 +212,16 @@ class FusionNode(Node):
             hypothesis.hypothesis.class_id = obj.label
             hypothesis.hypothesis.score = float(obj.confidence)
             hypothesis.pose.pose = pose
-            hypothesis.pose.covariance[14] = 1.0  # Heuristic z variance; not tracked.
+            hypothesis.pose.covariance[14] = 1.0  # Legacy profiles do not track z.
             for axis in (3, 4, 5):
                 hypothesis.pose.covariance[axis * 6 + axis] = 1e3  # Orientation is not estimated.
             for r in range(2):
                 for c in range(2):
                     hypothesis.pose.covariance[r * 6 + c] = float(track.covariance[r, c])
+            if hasattr(track, 'covariance_3d'):
+                for r in range(3):
+                    for c in range(3):
+                        hypothesis.pose.covariance[r * 6 + c] = float(track.covariance_3d[r, c])
             detection.results = [hypothesis]
             detections.detections.append(detection)
             track_data.append({'id': track.id, 'position': [x, y, z],
@@ -209,6 +229,14 @@ class FusionNode(Node):
                 'state_covariance': track.covariance.tolist(), 'label': obj.label,
                 'sources': obj.sources, 'measured': track.measured,
                 'radial_velocity_sensor': obj.radial_velocity})
+            if hasattr(track, 'state_3d'):
+                track_data[-1].update(
+                    velocity_relative_xyz=track.velocity_xyz.tolist(),
+                    state_xyz_vxyz=track.state_3d.tolist(),
+                    state_covariance_xyz_vxyz=track.covariance_3d.tolist(),
+                    camera_visibility=getattr(obj, 'camera_visibility', None),
+                    radar_point_indices=getattr(obj, 'radar_point_indices', np.empty(0, int)).tolist(),
+                )
         self.marker_pub.publish(scene.tracks(header, tracks))
         if hasattr(self, 'box_pub'):
             self.box_pub.publish(scene.tracks(header, tracks, layer='boxes'))
