@@ -1,0 +1,719 @@
+\documentclass[11pt,a4paper,oneside]{report}
+\usepackage[margin=24mm,headheight=15pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx,booktabs,tabularx,array,longtable}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{enumitem,titlesec,fancyhdr,listings,caption}
+\usepackage{hyperref}
+\hypersetup{hypertexnames=false}
+\definecolor{navy}{HTML}{17324D}
+\definecolor{teal}{HTML}{087F8C}
+\definecolor{muted}{HTML}{536577}
+\definecolor{paperblue}{HTML}{F1F6FA}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=teal,citecolor=navy,
+ pdftitle={Object-Level Sensor Fusion for Road Users},
+ pdfauthor={Team Project Group 8},pdfsubject={ROS 2 camera, LiDAR and radar project report}}
+\urlstyle{same}
+\titleformat{\chapter}[display]{\sffamily\bfseries\color{navy}}
+ {\small\MakeUppercase{Chapter \thechapter}}{6pt}{\LARGE}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}{\large\sffamily\bfseries\color{navy}}{\thesection}{.7em}{}
+\titleformat{\subsection}{\normalsize\sffamily\bfseries\color{navy}}{\thesubsection}{.7em}{}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{2em}
+\setlist[itemize]{leftmargin=1.5em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=3pt,topsep=3pt}
+\captionsetup{font=small,labelfont={bf,color=navy},skip=7pt}
+\renewcommand{\arraystretch}{1.2}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{muted}Group 8 | Object-level sensor fusion}
+\fancyhead[R]{\small\sffamily\color{muted}Project 008}
+\fancyfoot[L]{\small\color{muted}13 December 2026}
+\fancyfoot[R]{\small\thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[L]{\small\color{muted}Group 8 | Project report}
+ \fancyfoot[R]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{paperblue},
+ frame=single,rulecolor=\color{paperblue},breaklines=true,columns=fullflexible,
+ keepspaces=true,showstringspaces=false,xleftmargin=8pt,xrightmargin=8pt,
+ aboveskip=9pt,belowskip=9pt}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\repo}{\href{https://github.com/kshitijprasaddev/sensor_fusion/tree/final/rule-based-fusion}{sensor\_fusion release branch}}
+\newcommand{\mediafigure}[3]{\IfFileExists{media/#1}{%
+ \begin{figure}[htbp]\centering
+ \includegraphics[width=.94\linewidth,height=.33\textheight,keepaspectratio]{media/#1}
+ \caption{#2}\label{#3}\end{figure}}{}}
+\newcommand{\important}[1]{\begin{quote}\small\color{navy}\textbf{Evidence boundary.} #1\end{quote}}
+\begin{document}
+\begin{titlepage}
+\sffamily
+{\small\color{teal}\bfseries TECHNISCHE HOCHSCHULE INGOLSTADT\par}
+\vspace{18mm}
+{\color{teal}\rule{22mm}{2pt}\par}
+\vspace{7mm}
+{\fontsize{31}{37}\selectfont\bfseries\color{navy}
+Object-Level\\Sensor Fusion\\for Road Users\par}
+\vspace{8mm}
+{\Large\color{muted}Camera, LiDAR and radar in ROS 2\par}
+\vspace{14mm}
+{\large Team Project Group 8\par}
+\vspace{3mm}
+{\color{muted}Project 008: AI-Based Data Fusion for Automated Vehicles\par}
+\vfill
+\begin{tabular}{@{}ll}
+Supervisor & Dr. Thiago de Borba\\
+Report date & 13 December 2026\\
+Implementation & Python, ROS 2 Humble, NVIDIA Docker\\
+Source and evidence & \repo
+\end{tabular}
+\vspace{10mm}
+\par\small\color{muted}
+This report documents the dedicated rule-based fusion profile. Learned sensor
+detectors and the explicit fusion/tracking rules are identified separately.
+Recorded-data execution is distinguished from accuracy validation throughout.
+\end{titlepage}
+\pagenumbering{roman}
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+This project integrates a camera, a LiDAR and recorded radar returns into one
+ROS 2 perception pipeline. The delivered profile uses learned image and LiDAR
+perception followed by explicit geometric association and temporal filtering.
+Camera detections supply semantics, LiDAR supplies 3D geometry, and radar
+provides supporting spatial and recorded velocity information. Eligible pairs
+are associated one to one, with rejection rather than a forced match when the
+evidence is insufficient. A constant-velocity Kalman tracker maintains local
+object states over time in a six-dimensional position/velocity state.
+
+Four supplied recordings contain 1049 camera images in total, including two
+later recordings with CameraInfo. Messages are replayed without modifying the
+source bags. Original sensor clocks require receipt-time matching; the later
+recordings have compatible acquisition stamps and use header-time matching.
+Recorded static transforms place geometry in the moving \code{velodyne} frame.
+The report records the supplied camera calibration, its remaining rectification
+assumption, the mathematical fusion rules, ROS interfaces and reproducible
+commands. RViz views expose the camera, LiDAR, radar and association stages
+instead of presenting only the final result.
+
+GPU replay processed all 652 images from the two December recordings. It
+produced 242 camera--LiDAR observations, 236 with radar support. The report
+includes a worked example and a live RViz capture from the first December bag.
+
+The available data supports execution tests, timing measurements and inspection
+of accepted and rejected associations. It does not contain independent 3D
+ground truth, identity labels or a validated world-frame trajectory. Therefore,
+the reported counts do not establish detection accuracy, absolute road speed
+or readiness for use in an automated-driving safety function. The contribution
+is a traceable, reproducible object-level fusion implementation with explicit
+limits and inspectable intermediate outputs.
+
+\vspace{6mm}
+\textbf{Keywords:} sensor fusion, object association, camera projection,
+LiDAR, radar, Hungarian assignment, Kalman filtering, ROS 2.
+\clearpage
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\chapter{Project scope and design}
+\section{Problem and course objectives}
+The course brief asks for a deep-learning multi-sensor pipeline that aligns
+sensor outputs, associates observations at object or feature level, tracks
+fused objects and runs in ROS 2 using Python or C++ \cite{brief}. We interpret
+the perception and fusion boundaries explicitly: using a neural detector does
+not make geometric matching or a Kalman filter a deep-learning method.
+
+For a car in front of the sensor rig, the camera can recognize appearance,
+LiDAR can estimate its spatial extent, and radar can supply a nearby return.
+The objective is to attach those observations to one traceable object record
+without treating every sensor return as a separate vehicle. The delivered
+\code{rule_based} profile emphasizes rules that can be inspected and tested.
+The previously developed neural association and spatial middle-fusion profiles
+remain separate experiments in the repository.
+
+\begin{table}[htbp]\centering\small
+\caption{Traceability from the course objectives to the delivered profile.}
+\begin{tabularx}{\linewidth}{@{}p{.27\linewidth}YY@{}}\toprule
+Objective & Implementation & Evidence and remaining limit\\\midrule
+Spatial alignment & Recorded transforms, camera model and explicit projection & Numerical frame checks and overlays; independent target-based calibration still needed\\
+Sensor association & Gated geometric cost and one-to-one assignment & Pair diagnostics, unmatched observations and repeatable tests\\
+Tracking over time & Local XY Kalman state and track lifecycle & Replay trajectories and reset tests; no ground-truth identity score\\
+AI perception in ROS 2 & Published image/LiDAR models with ROS adapters & Container execution and topic delivery; pretrained performance is not local accuracy\\
+Literature and reporting & Method review, formulas, source and saved reports & Reproducible report; no historical meeting attendance is inferred\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Why object-level fusion?}
+Object-level fusion combines model outputs after sensor-specific perception.
+It offers clear intermediate representations, modest additional compute and
+direct explanations of why a pair was accepted. Feature fusion can exploit
+information before finished object predictions, but it requires a different
+training and evaluation experiment. TransFusion uses transformer-based
+cross-modal query refinement; BEVFusion unifies representations in a shared
+bird's-eye view \cite{transfusion,bevfusion}. Neither is reproduced by the
+rule-based profile.
+
+Here, spatial transforms, overlap, distance gates and filtering are intentional
+engineering choices. Their age does not establish their suitability or
+inferiority. A fair comparison with a learned fusion head would require the
+same calibrated inputs and independent labels, which are not available in
+these recordings.
+
+\section{System boundary}
+The pipeline begins with decoded recorded ROS messages and ends with local
+object states, diagnostics and visualization. It does not control a vehicle.
+It does not estimate an absolute map position, reconstruct absent raw radar
+signals, learn the camera calibration or synthesize missing sensor sweeps.
+\important{RViz displays replayed data and computed estimates. It is not a
+physics simulation, an independent annotation source or an accuracy test.}
+
+\chapter{Recorded inputs and calibration}
+\section{Dataset and sensor contracts}
+The raw dataset is held outside Git and mounted read-only into the container.
+The original directories are \code{studentProject} and \code{studentProject1}.
+Two later recordings add CameraInfo and additional road scenes.
+Table~\ref{tab:data} distinguishes these inputs; repeated source filenames
+must not be treated as interchangeable dataset versions.
+
+\begin{table}[htbp]\centering
+\caption{Supplied recordings. Counts are messages, not distinct objects.}
+\label{tab:data}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Recording & Duration (s) & Images & LiDAR & Radar & CameraInfo\\\midrule
+Original A & 23.585 & 235 & 236 & 471 & 0\\
+Original B & 16.375 & 162 & 164 & 327 & 0\\
+December Bag 1 & 39.490 & 393 & 395 & 788 & 395\\
+December Bag 3 & 26.045 & 259 & 260 & 521 & 260\\\bottomrule
+\end{tabular}\end{table}
+
+Original A/B contain 2359/1638 IMU messages. December Bag 1 and Bag 3 contain
+3949 and 2605 IMU messages. Bag 1 also records GPS and twist streams. Those streams
+are not automatically a validated localization or ego-compensation solution.
+One supplied metadata file names an empty database while a suffixed database
+contains the actual messages. Dataset preparation must select and audit the
+nonempty source rather than trust the metadata filename alone.
+
+The image stream is \code{/blackfly_s/cam0/image_rectified}, at
+1920 by 1200 pixels. Camera inference consumes BGR images and returns 2D pixel
+boxes, classes and scores. The LiDAR topic \code{/velodyne/points_raw} is an
+organized \code{PointCloud2} stream with XYZ, intensity and ring fields. The
+learned LiDAR adapter uses recorded XYZ and intensity; a zero sweep-time channel
+means current sweep, not invented history.
+
+The radar topic \code{/PointCloudDetection} contains XYZ, \code{v}, range,
+RCS, azimuth and elevation. The decoder honors the recorded field offsets,
+point/row strides, endianness and the signed integer RCS field. It does not
+reinterpret the 29-byte point record as a dense float array. These are already
+processed radar detections, not raw ADC or radar-cube data. IMU is replayed but
+does not supply a validated ego-motion solution in this profile.
+
+\section{Time alignment}
+For the original bags, LiDAR/IMU header stamps use a different epoch from image
+and radar stamps. Directly comparing them would associate incompatible clocks.
+The additional bags have compatible Unix-epoch sensor headers. The rule profile's
+\code{timestamp_policy: auto} therefore resolves a per-bag policy from valid
+timing evidence, using acquisition headers when compatible and receipt times
+for the legacy inputs. This avoids applying an old clock workaround to newer
+measurements whose receipt delays differ by sensor. Replay restamps outgoing
+headers consistently with the selected timeline and publishes \code{/clock};
+the source bags remain unchanged.
+
+For camera time $t_c$, the selected measurement from stream $s$ is
+\begin{equation}
+ j^* = \arg\min_j |t^s_j-t_c|,\qquad
+ |t^s_{j^*}-t_c|\leq \tau,\quad \tau=0.100\;\mathrm{s}.
+\end{equation}
+Receipt-time matching only approximates simultaneity; it does not recover
+the unknown acquisition delay. For the original bags, median nearest LiDAR differences
+are 48.21 ms and 32.66 ms for bags 1 and 2. Radar medians are 7.09 ms and
+14.95 ms. These values motivate an explicit tolerance rather than establish
+millisecond-level synchronization. In December Bag 1, selecting by receipt time
+produced p95 acquisition-time mismatches of about 96.96 ms for LiDAR and
+109.93 ms for radar, while header-nearest selection reduced these to 7.81 ms
+and 12.19 ms. These are timestamp differences, not measured physical clock
+calibration errors. Queues are bounded, missing required LiDAR
+causes a skipped image, and replay rewind resets temporal state.
+
+\section{Frames and extrinsic transforms}
+All fused geometry is expressed in the moving \code{velodyne} frame, denoted
+$L$. For homogeneous column vectors,
+\begin{equation}\label{eq:transform}
+ \overline{\bm p}^{\,A}=T^A_B\overline{\bm p}^{\,B},\qquad
+ T^A_B=\begin{bmatrix}R^A_B&\bm t^A_B\\\bm0^\top&1\end{bmatrix}.
+\end{equation}
+The bag provides sensor transforms rooted at $L$. Relevant translations are
+$(0.692,0,-0.180)$ m for \code{cam0} and $(1.563,0,-0.867)$ m for
+\code{radar}. Their recorded quaternion rotations are retained, and transform
+direction is inverted explicitly when projecting LiDAR points into the camera.
+SI units and the distinction between body and optical coordinates follow
+REP-103 \cite{rep103}. An optical camera convention has depth along positive
+$Z$, image-right along $X$ and image-down along $Y$.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=11mm and 12mm,>=Latex,
+ f/.style={draw=navy,rounded corners=2pt,fill=paperblue,align=center,
+ minimum width=31mm,minimum height=11mm,font=\small\sffamily}]
+\node[f] (l) {\code{velodyne}\\moving reference};
+\node[f,below left=of l] (c) {\code{cam0}\\camera frame};
+\node[f,below=of l] (r) {\code{radar}\\radar detections};
+\node[f,below right=of l] (i) {\code{os_imu}\\recorded IMU link};
+\node[f,above right=of l] (o) {\code{os_lidar}\\recorded sensor frame};
+\draw[->,teal,thick] (l)--(c);
+\draw[->,teal,thick] (l)--(r);
+\draw[->,teal,thick] (l)--(i);
+\draw[->,teal,thick] (l)--(o);
+\end{tikzpicture}
+\caption{Recorded static TF tree. The arrows identify parent/child links;
+ numerical processing uses the required transform direction. No validated
+ \code{map} or \code{odom} trajectory is added.}\label{fig:frames}
+\end{figure}
+
+\section{Provided camera model and its limits}
+The additional recordings' CameraInfo projection matrix $P$ has the following
+left $3\times3$ block, matching the separately supplied Autoware/OpenCV $K$:
+\begin{equation}\label{eq:K}
+K=\begin{bmatrix}
+880.5002463&0&926.3907414\\
+0&878.7256088&578.7613239\\
+0&0&1
+\end{bmatrix}
+\end{equation}
+at 1920 by 1200 pixels. Its plumb-bob distortion vector is
+\begin{equation}
+D=[-0.3312784,\;0.1259928,\;-0.0005228,\;-0.0001018,\;-0.0233073].
+\end{equation}
+The file's extrinsic matrix is identity. It is not evidence that the physical
+camera and LiDAR share an origin. Recorded bag extrinsics, rather than that
+identity placeholder, provide the mount relationship.
+
+For a point in the optical camera frame, pinhole projection is
+\begin{equation}\label{eq:projection}
+ Z_C\begin{bmatrix}u\\v\\1\end{bmatrix}
+ = K\bm p^C,
+ \qquad \overline{\bm p}^{\,C}=(T^L_C)^{-1}\overline{\bm p}^{\,L}.
+\end{equation}
+Only finite points with positive depth and valid image coordinates are kept.
+This follows the standard camera model \cite{opencv}. Projecting box corners
+and enclosing valid points yields an image-space rectangle for overlap tests.
+
+The topic is \emph{rectified}, so the additional bags use recorded
+$P_{:,0:3}$ directly with no second undistortion. Their CameraInfo $R$ entries
+are all zero, a publisher omission rather than a valid rotation; the valid
+rectified $P$ is the relevant projection input here. The camera matrix and
+bag-specific transforms are resolved per recording. Legacy bags without
+CameraInfo retain an explicitly approximate fallback and must not be reported
+as newly calibrated by copying metadata from another recording. The external
+file's reprojection error of 0.0 is a supplied field, not a project measurement.
+Independent target reprojection remains necessary to validate the physical
+calibration despite the newly available metadata.
+
+\chapter{Perception, fusion and tracking}
+\section{Processing flow}
+Figure~\ref{fig:flow} separates neural inference from explicit rules. Each stage
+has inspectable outputs, so a good-looking final display is not the sole basis
+for accepting the implementation.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[>=Latex,node distance=7mm and 7mm,
+ b/.style={draw=navy,rounded corners=2pt,fill=paperblue,align=center,
+ minimum height=11mm,text width=39mm,font=\small\sffamily},
+ r/.style={b,fill=teal!8}]
+\node[b] (bag) {Read-only ROS bags\\resolved timestamp replay};
+\node[b,below left=12mm and 5mm of bag] (cam) {Camera image\\YOLO11n detections};
+\node[b,below=12mm of bag] (lid) {LiDAR cloud\\VoxelNeXt 3D detections};
+\node[b,below right=12mm and 5mm of bag] (rad) {Radar XYZ / v / RCS\\finite, range and token rules};
+\node[r,below=13mm of lid] (proj) {Common-frame transforms\\camera projection and IoU};
+\node[r,below=of proj] (assign) {Gated one-to-one association\\with unmatched observations};
+\node[r,below=of assign] (track) {Kalman prediction/update\\track lifecycle and reset};
+\node[b,below=of track] (out) {ROS objects and diagnostics\\camera / LiDAR / radar / RViz};
+\draw[->,thick,teal](bag)-|(cam);
+\draw[->,thick,teal](bag)--(lid);
+\draw[->,thick,teal](bag)-|(rad);
+\draw[->,thick,teal](cam)|-(proj);
+\draw[->,thick,teal](lid)--(proj);
+\draw[->,thick,teal](rad)|-(assign);
+\draw[->,thick,teal](proj)--(assign);
+\draw[->,thick,teal](assign)--(track);
+\draw[->,thick,teal](track)--(out);
+\end{tikzpicture}
+\caption{Delivered object-level processing boundary. Blue boxes cover sensor
+ inference and I/O; pale teal boxes contain explicit geometry, association
+ and filtering rules. The fusion and tracker are not end-to-end learned.}
+\label{fig:flow}
+\end{figure}
+
+\section{Learned camera and LiDAR perception}
+YOLO11n supplies camera boxes, class labels and confidence scores using
+published weights \cite{yolo}. The implementation uses a pinned Ultralytics
+version rather than silently changing the network with package updates.
+Boxes are pixel observations, not metric locations. Their semantic labels
+are associated with spatial detections only after projection and gating. The
+camera score threshold is 0.65. Optional SAM~2 uses YOLO boxes as prompts and
+displays masks. The rule path continues to associate the YOLO boxes and uses
+the Kalman IDs. The earlier QueryFusion profile retains its GRU motion head
+as a separate comparison. A matched comparison would need common inputs and
+independent motion labels.
+
+VoxelNeXt uses sparse voxel features to predict 3D geometry \cite{voxelnext}.
+The adapter loads the published nuScenes checkpoint. Inputs contain recorded
+XYZ and intensity scaled by 255, clipped to $[0,1]$, plus a zero current-sweep
+time lag. This differs from a dataset with multiple historical sweeps and
+introduces domain-shift risk. The final profile uses class, dimension, score
+and real-point support checks to reject implausible proposals. Those checks
+are scenario-specific rules, not a separately trained confidence estimator.
+
+The delivered rule profile does not use a randomly initialized detector or
+silently replace detection with a visualization cluster. Published model
+benchmark performance is not carried over as accuracy on these bags.
+\mediafigure{camera.jpg}{Camera stage from the supplied recording. Boxes and
+scores are image detections; image position alone does not determine range.}{fig:camera}
+\mediafigure{lidar.jpg}{LiDAR stage with measured points and retained spatial
+detections. Display geometry is an estimate, not labelled ground truth.}{fig:lidar}
+\mediafigure{lidar-gates.jpg}{Identical point cloud before and after the
+proposal checks. Orange outlines mark proposals removed by the checks.}{fig:gates}
+
+\section{Camera association and gated assignment}
+For image rectangles $A$ and $B$, intersection over union is
+\begin{equation}\label{eq:iou}
+ \operatorname{IoU}(A,B)=\frac{|A\cap B|}{|A|+|B|-|A\cap B|},
+\end{equation}
+with zero returned for a zero union. Let $B_i$ be the projected LiDAR box and
+$A_j$ the camera detection. A pair is eligible only when its class, projection
+and configured geometric gates pass. With eligibility $g_{ij}\in\{0,1\}$,
+\begin{equation}\label{eq:cost}
+ c_{ij}=\begin{cases}
+ 1-\operatorname{IoU}(B_i,A_j), & g_{ij}=1,\\
+ M, & g_{ij}=0,
+ \end{cases}\qquad M\gg1.
+\end{equation}
+Each LiDAR row also gets its own private no-match column with cost
+$c_\varnothing=0.9+10^{-6}$; other rows cannot use that column. The augmented
+assignment minimizes total cost while choosing one real or null column per row:
+\begin{equation}\label{eq:hungarian}
+ \min_{X}\sum_{i,j}\widetilde c_{ij}X_{ij},\qquad
+ X_{ij}\in\{0,1\},\quad\sum_jX_{ij}=1,\quad\sum_iX_{ij}\leq1.
+\end{equation}
+Hungarian assignment solves the finite bipartite problem \cite{kuhn}. The
+implementation rejects forbidden or below-threshold pairs and retains unmatched
+observations explicitly. A global optimizer cannot make a poor projection
+correct; the gates determine which hypotheses it may consider.
+
+The configured minimum IoU is 0.10. All eight oriented corners must lie beyond
+the 0.1 m near plane; the enclosing rectangle is clipped to the image boundary.
+Semantic names are canonicalized before comparison, including
+\code{pedestrian} to \code{person}. A camera miss does not delete a valid
+LiDAR observation. Its camera visibility/match state remains explicit.
+
+Radar assignment uses metric proximity after transformation into $L$, rather
+than image overlap alone. In the default three-sensor mode it supports only
+already accepted camera/LiDAR associations. Out-of-view or camera-unmatched
+LiDAR objects remain LiDAR-only even if a radar return is nearby. Source flags record
+actual accepted support. A nearby return is not proof of a physical reflector
+association, and rejected returns remain available for inspection.
+\mediafigure{matching.jpg}{Association view: projected/image observations and
+accepted support are shown together for inspection. Agreement is not manual
+ground truth.}{fig:matching}
+
+\section{Radar representation and support}
+For each retained return, geometry is transformed using
+$\bm p^L=R^L_R\bm p^R+\bm t^L_R$. The eight-value token is
+\begin{equation}\label{eq:radar-token}
+ \bm r_k=[x_L,y_L,z_L,v_R,\mathrm{RCS}_R,\rho_R,\alpha_R,\beta_R],
+\end{equation}
+where the range and angles are recomputed from the retained radar-frame XYZ:
+\begin{equation}
+ \rho_R=\|\bm p^R\|_2,\quad
+ \alpha_R=\operatorname{atan2}(y_R,x_R),\quad
+ \beta_R=\operatorname{atan2}\!\left(z_R,\sqrt{x_R^2+y_R^2}\right).
+\end{equation}
+Positions use meters, angles radians and velocity keeps the source convention.
+Non-finite XYZ is rejected; missing velocity/RCS is represented by zero plus a
+separate validity mask, not a fabricated measured value. The retained range
+is 1 to 65 m, lateral extent at most 30 m and height at most 5 m in the common
+frame. Tokens are descriptive numerical records, not learned embeddings or a
+pretrained radar detector.
+
+Each return belongs to the nearest eligible object within 2.5 m XY and 2.0 m
+vertical difference; ties retain the earlier object's ownership. An object
+may own several returns, while a return has at most one owner. Unowned points
+are retained. The median of valid owned velocity attributes is exported as
+sensor radial velocity. Radar does not move the LiDAR box or update the Kalman
+velocity in this profile. Its sign/ego convention remains unverified, so the
+median is not called absolute road speed. The radar view exposes these returns
+and ownership rules rather than assuming one point means one vehicle.
+\mediafigure{radar.jpg}{Radar stage showing recorded returns and processed
+support. Radar point/group counts do not count distinct road users.}{fig:radar}
+
+\section{Constant-velocity temporal filter}
+For each track, the local state is
+$\bm x=[x,y,z,\dot x,\dot y,\dot z]^\top$. Between observations separated by $\Delta t$,
+\begin{align}
+F(\Delta t)&=\begin{bmatrix}I_3&\Delta t I_3\\0&I_3\end{bmatrix},
+&H&=\begin{bmatrix}I_3&0\end{bmatrix},\\
+\bm x^-_t&=F\bm x^+_{t-1},
+&P^-_t&=FP^+_{t-1}F^\top+Q.
+\end{align}
+The acceleration-driven noise and fixed positional observation covariance are
+\begin{equation}
+G=\begin{bmatrix}\frac12\Delta t^2I_3\\\Delta t I_3\end{bmatrix},\quad
+Q=9GG^\top+10^{-6}I_6,\quad R=\operatorname{diag}(0.25,0.25,0.49).
+\end{equation}
+For measured XYZ center $\bm z_t$, innovation and covariance are
+\begin{equation}
+ \bm y_t=\bm z_t-H\bm x^-_t,\qquad S_t=HP^-_tH^\top+R.
+\end{equation}
+Association requires matching canonical class, a 3D center difference at most
+3 m, squared Mahalanobis distance $d^2=\bm y_t^\top S_t^{-1}\bm y_t\leq11.345$
+and log-size discrepancy $s=\|\log(\bm d_{\mathrm{new}}/\bm d_{\mathrm{old}})\|_\infty\leq1$.
+Eligible track/observation pairs use
+\begin{equation}
+ c_{ij}^{\mathrm{track}}=\frac{d^2_{ij}}{11.345}+0.10s_{ij}
+ +0.15\!\left(1-\frac{\bm f_i^\top\bm f_j}{\|\bm f_i\|\,\|\bm f_j\|}\right).
+\end{equation}
+The final term compares available LiDAR descriptors and is omitted when they
+are unavailable. A second one-to-one assignment uses a private null cost of
+1.4. Accepted measurements use
+\begin{align}
+K_t&=P^-_tH^\top S_t^{-1},&
+\bm x^+_t&=\bm x^-_t+K_t\bm y_t,\\
+P^+_t&=(I-K_tH)P^-_t(I-K_tH)^\top+K_tRK_t^\top.
+\end{align}
+The Joseph covariance form improves numerical symmetry/positivity compared
+with an unqualified subtraction. This is a linear Kalman filter
+\cite{kalman}; the acceleration and observation uncertainties remain model
+assumptions, not statistically calibrated physical error bars.
+
+Two hits confirm a track, and tracks expire after 0.7 s without observation.
+Predictions can bridge brief misses internally but are hidden by default rather
+than displayed as new measurements. Replay rewind or a large timestamp
+discontinuity resets temporal state. All velocity remains relative to the
+moving sensor frame. Without a verified ego trajectory, a stationary roadside
+object can have nonzero relative velocity.
+
+\chapter{Implementation and inspection}
+\section{Container and ROS interfaces}
+The deployment uses ROS 2 Humble on Ubuntu 22.04 inside the requested NVIDIA
+TensorRT 23.08 base. The tested host is an x86 workstation with an RTX 4060
+laptop GPU; it is not a validated Jetson/ARM build. CUDA, TensorRT and sparse
+operators are tied to the built image. Hardware-specific TensorRT engines are
+kept separate from portable pretrained PyTorch checkpoints.
+
+\begin{table}[htbp]\centering\small
+\caption{Public outputs and how to interpret them.}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.36\linewidth}Y@{}}\toprule
+Topic or export & Meaning\\\midrule
+\code{/fusion/image} & Camera overlay for processed time; detection and support labels\\
+\code{/fusion/objects} & 3D detections in the common moving frame\\
+\code{/fusion/detector_objects} & Kept per-frame LiDAR proposals before tracking\\
+\code{/fusion/tracks} & IDs, local state, source flags and reporting covariance\\
+\code{/fusion/instance_points} & Actual retained LiDAR returns, colored for inspection\\
+\code{/fusion/radar_points}, \code{/fusion/radar_support} & Retained radar positions and the subset supporting matches\\
+\code{/fusion/boxes} & Optional estimated spatial boxes\\
+\code{/fusion/markers}, \code{/fusion/motion} & IDs, range guides and optional relative-motion display\\
+\code{/fusion/metrics} & Pipeline identity, processing counts, timing and drop diagnostics\\
+\code{frames.csv}, \code{tracks.json}, \code{summary.json} & Reproducible offline exports, not annotations\\\bottomrule
+\end{tabularx}\end{table}
+
+The replay node publishes static transforms and simulated time. Bounded queues
+and explicit drops prevent an indefinitely growing backlog. Runtime source
+flags distinguish camera/LiDAR/radar support, and stale display markers are
+removed. Separate ROS domains and container names are required for independent
+parallel replays. A screenshot cannot replace checking that the expected
+publishers and subscribers actually exchanged messages.
+
+\section{Display choices}
+The display is designed around the observations: camera detections, real LiDAR
+points, radar returns and compact persistent IDs. Optional boxes expose the
+estimated object geometry. Motion vectors use a minimum display speed and
+bounded horizon, and remain optional. Labels avoid suggesting that every
+unmatched proposal is a known road user.
+
+Camera-space cuboids are especially sensitive to calibration and asynchronous
+measurements. The default presentation therefore favors the original image
+observations and explicit association diagnostics. No visual smoothing is
+described as improved perception accuracy. Point colors denote display identity
+or source, not a measured physical property.
+\mediafigure{final.jpg}{Synchronized offline inspection of a camera image and
+the matching 3D tracks. Gray tracks use LiDAR only. Bright tracks have camera support.}{fig:final}
+\mediafigure{rviz.jpg}{Live ROS~2 RViz replay with the camera image, actual
+object points, tracked boxes and retained radar points.}{fig:rviz}
+
+\chapter{Validation and results}
+\section{What can be tested with these recordings?}
+Validation has three distinct questions. First, does the software implement
+the intended rules, including rejection, empty inputs and replay resets?
+Second, does the full container process the real messages and deliver coherent
+ROS outputs? Third, are the predictions physically correct? The first two can
+be examined with the supplied data. The third needs independent annotations,
+verified calibration targets and more varied recordings.
+
+\begin{table}[htbp]\centering\small
+\caption{Validation layers and permitted conclusions.}
+\begin{tabularx}{\linewidth}{@{}p{.25\linewidth}YY@{}}\toprule
+Layer & Check & What it does not establish\\\midrule
+Unit and regression & Projection, gate/assignment, radar decoding, temporal update, invalid data & Accuracy of pretrained detections in the scene\\
+Complete bag replay & Frame coverage, finite outputs, drops, source flags, latency & Unique-object count or true recall\\
+Live ROS/RViz & Expected topics, TF, simulated time and visible outputs & Correct physical calibration or safety readiness\\
+Independent accuracy & Would require annotated boxes/IDs and unseen scenes & Not available in the supplied dataset\\\bottomrule
+\end{tabularx}\end{table}
+
+\section{Measured execution evidence}
+The final container test command passed 139 tests. Both December bags ran
+through the full GPU pipeline with zero camera frames skipped for missing
+LiDAR. The validation run used TensorRT~8.6.1 and an RTX 4060 Laptop GPU.
+Table~\ref{tab:replay} reports frame-level counts for the default profile.
+
+\begin{table}[htbp]\centering\small
+\caption{Full offline December replays. Counts aggregate per-frame outputs.}
+\label{tab:replay}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Bag & Frames & LiDAR raw & LiDAR kept & Camera matches & With radar\\\midrule
+1 & 393 & 3780 & 1982 & 208 & 202\\
+3 & 259 & 2690 & 1670 & 34 & 34\\\bottomrule
+\end{tabular}\end{table}
+
+Median core latency was 61.6 ms for Bag~1 and 63.4 ms for Bag~3; the 95th
+percentiles were 71.4 ms and 70.1 ms. The ROS topic check received live
+metrics over the 60-second RViz screen capture. The default processed video
+shows all 393 frames of Bag~1 at 10 fps. A separate 110-frame SAM run had the
+same per-frame detection, association and track counts as the default replay
+on that prefix. The SAM clip shows only its effect on the camera display.
+
+\subsection{Worked example: December Bag 1, frame 179}
+The raw LiDAR sweep contained 65,536 points. Of 234 raw radar returns, 71
+passed preprocessing. YOLO detected a car with confidence 0.926. Its rectangle
+and the projected LiDAR rectangle had IoU 0.592, above the 0.10 gate. Six radar
+returns supported the car. A pedestrian pair had IoU 0.628 and five supporting
+returns. A second YOLO pedestrian had no accepted LiDAR match. The images in
+Figures~\ref{fig:camera} through \ref{fig:final} show these observations.
+The repository includes the numerical boxes, IoU, radar point indices and an
+example token at \path{docs/validation/final_rule_based.json}.
+
+Processing latency needs a stated boundary. Core inference timing does not
+automatically include bag decoding, image rendering, video encoding or ROS
+transport. Cold starts and compilation can affect maxima. Slowing playback is
+a way to inspect all frames; it is not proof that the pipeline keeps up with
+the recording's native 10 Hz camera.
+
+\section{Interpretation and failure cases}
+An observation counted on 100 frames is not 100 distinct objects. Likewise,
+three-sensor support counts accepted associations under the configured gates;
+they do not independently verify which surface produced a radar reflection.
+No mAP, HOTA, AMOTA or calibrated confidence score is inferred from those
+counts. The two short recordings have already been inspected during development
+and are not untouched independent tests.
+
+On Bag~1 frame~1 the image detector labelled a cyclist as a person, while
+the overlapping LiDAR box was a motorcycle. Even with approximately 0.41 IoU,
+the class gate left the pair unmatched. Similar LiDAR proposals from different
+classes can also survive the detector and appear as separate tracks. The
+inherited intensity preprocessing divides by 255 and clips. On the first
+valid cloud of each December bag, 43.8\% and 47.4\% of intensity values exceed
+255. The retained preprocessing should be tested against the actual sensor
+encoding and independent annotations before changing its scale or field.
+
+Other failure modes include overlap between nearby objects, partial LiDAR
+surfaces, sparse or multipath radar returns, and uncertain physical calibration. An
+incorrect association can also contaminate the temporal state. Gating reduces
+the hypotheses admitted to the tracker but can reject a legitimate fast or
+unusual object. Scenario-specific thresholds must therefore be reported, not
+presented as universal road limits.
+
+\chapter{Reproducibility and conclusions}
+\section{Run the delivered profile}
+Commands below run in an Ubuntu host terminal. The source checkout is
+\path{/home/kshitij0/sensor_fusion}. The data mount contains the audited bags.
+\begin{lstlisting}
+sudo systemctl start docker
+sudo setfacl -m "u:$(id -u):rw" /var/run/docker.sock
+cd ~/sensor_fusion
+git switch final/rule-based-fusion
+./scripts/run.sh build
+./scripts/run.sh prepare --engine
+./scripts/run.sh rule-build
+./scripts/run.sh ai-prepare
+./scripts/run.sh rule-demo
+\end{lstlisting}
+The exact model paths and rule thresholds are in
+\path{src/group8_fusion/config/fusion_rule_based.yaml}. The AI container name
+is reused because it supplies the learned sensor detectors and CUDA operators;
+that does not make the fusion rules learned. Stop one demo before starting
+another. The default named RViz container is \code{group8-rviz}.
+\begin{lstlisting}
+# Second recording, after stopping the first demo
+./scripts/run.sh rule-demo 'bag:=/data/studentProject3_0(1).db3'
+
+# Stop playback and RViz from another host terminal
+docker stop group8-rviz
+
+# Inspect a running container
+docker exec -it group8-rviz bash
+source /opt/ros/humble/setup.bash
+source /workspace/sensor_fusion/install/setup.bash
+ros2 topic echo /fusion/metrics --once
+\end{lstlisting}
+For headless evaluation, select a fresh result directory to preserve previous
+evidence:
+\begin{lstlisting}
+./scripts/run.sh rule-evaluate /data/studentProject_0.db3 \
+  --output /results/rule-bag1 --evidence --evidence-frames 393
+./scripts/run.sh rule-evaluate '/data/studentProject3_0(1).db3' \
+  --output /results/rule-bag3 --evidence
+python3 scripts/record_rviz.py --seconds 60 --output results/rule-rviz.mp4
+\end{lstlisting}
+The image contains source at build time. Host source edits require a rebuild;
+models and results persist in mounted directories. Raw bags remain read-only
+and are not uploaded to GitHub. Model hashes, configuration and saved summaries
+should travel together when reproducing a result. The repository run guide is
+the operational reference if a launcher option changes.
+
+\section{What was achieved}
+The delivery supplies a complete recorded-data path from decoding and time
+alignment to sensor-specific inference, inspectable object association,
+temporal filtering, ROS outputs and visualization. The equations and explicit
+rules make its behavior reviewable, and saved diagnostics allow a failed
+association to be traced to its inputs. Published neural models provide
+perception; classical rules provide fusion and tracking in this profile.
+
+The next scientific improvement is independent evidence: verify the camera
+projection with matching CameraInfo and physical targets, establish sensor
+timing, annotate objects and identities, and freeze an evaluation protocol
+before using fresh scenes. The separate middle-fusion experiment can then be
+compared fairly on accuracy and compute. Increasing architectural complexity
+without those checks would not establish a stronger perception system.
+
+\clearpage
+\begin{thebibliography}{10}
+\addcontentsline{toc}{chapter}{References}
+\bibitem{brief} T. de Borba, \emph{Project 008: AI-Based Data Fusion for Automated
+Vehicles}, course introduction slides, Technische Hochschule Ingolstadt,
+supplied project brief, pp. 5 and 9--11.
+\bibitem{yolo} Ultralytics, \emph{YOLO11: model documentation and published
+weights}. \url{https://docs.ultralytics.com/models/yolo11/}. Accessed 13 Dec. 2026.
+\bibitem{voxelnext} Y. Chen, J. Liu, X. Zhang, X. Qi and J. Jia,
+``VoxelNeXt: Fully Sparse VoxelNet for 3D Object Detection and Tracking,''
+\emph{CVPR}, 2023. \url{https://arxiv.org/abs/2303.11301}.
+\bibitem{rep103} T. Foote and M. Purvis, ``REP-103: Standard Units of Measure
+and Coordinate Conventions,'' ROS. Official source:
+\url{https://github.com/ros-infrastructure/rep/blob/master/rep-0103.rst}.
+\bibitem{opencv} OpenCV, \emph{Camera Calibration and 3D Reconstruction},
+official reference. \url{https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html}.
+\bibitem{kuhn} H. W. Kuhn, ``The Hungarian method for the assignment problem,''
+\emph{Naval Research Logistics Quarterly}, 2, pp. 83--97, 1955.
+\url{https://doi.org/10.1002/nav.3800020109}.
+\bibitem{kalman} R. E. Kalman, ``A New Approach to Linear Filtering and
+Prediction Problems,'' \emph{Journal of Basic Engineering}, 82(1),
+pp. 35--45, 1960. \url{https://doi.org/10.1115/1.3662552}.
+\bibitem{transfusion} X. Bai et al., ``TransFusion: Robust LiDAR-Camera Fusion
+for 3D Object Detection with Transformers,'' \emph{CVPR}, 2022.
+\url{https://arxiv.org/abs/2203.11496}.
+\bibitem{bevfusion} Z. Liu et al., ``BEVFusion: Multi-Task Multi-Sensor Fusion
+with Unified Bird's-Eye View Representation,'' \emph{ICRA}, 2023.
+\url{https://arxiv.org/abs/2205.13542}.
+\end{thebibliography}
+\end{document}

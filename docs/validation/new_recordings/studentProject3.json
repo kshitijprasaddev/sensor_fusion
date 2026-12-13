@@ -1,0 +1,445 @@
+{
+  "source_file": "/home/kshitij0/Downloads/studentProject3_0(1).db3",
+  "bytes": 2617516032,
+  "dataset_profile": "recorded_camera_info",
+  "selected_timestamp_policy": "sensor_header",
+  "timestamp_notes": [
+    "Compatible recorded Unix Header clocks selected; clock synchronization accuracy is not independently verified."
+  ],
+  "topics": {
+    "/tf_static": {
+      "type": "tf2_msgs/msg/TFMessage",
+      "messages": 3,
+      "receipt_first_ns": 1796890526721000713,
+      "receipt_last_ns": 1796890526735511778,
+      "receipt_interval_ms": {
+        "min": 0.020605,
+        "p50": 7.2555325,
+        "p95": 13.76696725,
+        "max": 14.49046
+      }
+    },
+    "/blackfly_s/cam0/camera_info": {
+      "type": "sensor_msgs/msg/CameraInfo",
+      "messages": 260,
+      "receipt_first_ns": 1796890526814754971,
+      "receipt_last_ns": 1796890552717149117,
+      "receipt_interval_ms": {
+        "min": 95.291337,
+        "p50": 99.981077,
+        "p95": 101.3232184,
+        "max": 104.95148
+      },
+      "frame_id": "cam0",
+      "width": 1920,
+      "height": 1200,
+      "receipt_minus_header_ms": {
+        "min": 4.074485,
+        "p50": 5.5621925,
+        "p95": 6.879193599999999,
+        "max": 11.126697
+      }
+    },
+    "/PointCloudDetection": {
+      "type": "sensor_msgs/msg/PointCloud2",
+      "messages": 521,
+      "receipt_first_ns": 1796890526726105809,
+      "receipt_last_ns": 1796890552726649237,
+      "receipt_interval_ms": {
+        "min": 46.730367,
+        "p50": 50.236562,
+        "p95": 51.8313504,
+        "max": 52.673494
+      },
+      "frame_id": "radar",
+      "width": 260,
+      "height": 1,
+      "point_step": 29,
+      "fields": [
+        {
+          "name": "x",
+          "offset": 0,
+          "datatype": 7,
+          "count": 1
+        },
+        {
+          "name": "y",
+          "offset": 4,
+          "datatype": 7,
+          "count": 1
+        },
+        {
+          "name": "z",
+          "offset": 8,
+          "datatype": 7,
+          "count": 1
+        },
+        {
+          "name": "v",
+          "offset": 12,
+          "datatype": 7,
+          "count": 1
+        },
+        {
+          "name": "r",
+          "offset": 16,
+          "datatype": 7,
+          "count": 1
+        },
+        {
+          "name": "RCS",
+          "offset": 20,
+          "datatype": 1,
+          "count": 1
+        },
+        {
+          "name": "azimuth",
+          "offset": 21,
+          "datatype": 7,
+          "count": 1
+        },
+        {
+          "name": "elevation",
+          "offset": 25,
+          "datatype": 7,
+          "count": 1
+        }
+      ],
+      "receipt_minus_header_ms": {
+        "min": 0.086338,
+        "p50": 0.16971,
+        "p95": 0.293424,
+        "max": 1.230178
+      }
+    },
+    "/blackfly_s/cam0/image_rectified": {
+      "type": "sensor_msgs/msg/Image",
+      "messages": 259,
+      "receipt_first_ns": 1796890526901886944,
+      "receipt_last_ns": 1796890552708561643,
+      "receipt_interval_ms": {
+        "min": 90.206487,
+        "p50": 100.1444125,
+        "p95": 105.42447415,
+        "max": 116.691783
+      },
+      "frame_id": "cam0",
+      "width": 1920,
+      "height": 1200,
+      "encoding": "bgr8",
+      "step": 5760,
+      "receipt_minus_header_ms": {
+        "min": 82.098725,
+        "p50": 90.546604,
+        "p95": 97.0632842,
+        "max": 105.547862
+      }
+    },
+    "/velodyne/imu": {
+      "type": "sensor_msgs/msg/Imu",
+      "messages": 2605,
+      "receipt_first_ns": 1796890526725144208,
+      "receipt_last_ns": 1796890552765814570,
+      "receipt_interval_ms": {
+        "min": 6.594862,
+        "p50": 10.012749,
+        "p95": 11.595659600000001,
+        "max": 13.388858
+      },
+      "frame_id": "os_imu",
+      "receipt_minus_header_ms": {
+        "min": 0.024984,
+        "p50": 0.124775,
+        "p95": 1.7840903999999966,
+        "max": 3.063307
+      }
+    },
+    "/velodyne/points_raw": {
+      "type": "sensor_msgs/msg/PointCloud2",
+      "messages": 260,
+      "receipt_first_ns": 1796890526811455770,
+      "receipt_last_ns": 1796890552717110557,
+      "receipt_interval_ms": {
+        "min": 94.719822,
+        "p50": 100.06835,
+        "p95": 102.8996034,
+        "max": 108.072064
+      },
+      "frame_id": "velodyne",
+      "width": 512,
+      "height": 128,
+      "point_step": 48,
+      "fields": [
+        {
+          "name": "x",
+          "offset": 0,
+          "datatype": 7,
+          "count": 1
+        },
+        {
+          "name": "y",
+          "offset": 4,
+          "datatype": 7,
+          "count": 1
+        },
+        {
+          "name": "z",
+          "offset": 8,
+          "datatype": 7,
+          "count": 1
+        },
+        {
+          "name": "intensity",
+          "offset": 16,
+          "datatype": 7,
+          "count": 1
+        },
+        {
+          "name": "t",
+          "offset": 20,
+          "datatype": 6,
+          "count": 1
+        },
+        {
+          "name": "reflectivity",
+          "offset": 24,
+          "datatype": 4,
+          "count": 1
+        },
+        {
+          "name": "ring",
+          "offset": 26,
+          "datatype": 4,
+          "count": 1
+        },
+        {
+          "name": "ambient",
+          "offset": 28,
+          "datatype": 4,
+          "count": 1
+        },
+        {
+          "name": "range",
+          "offset": 32,
+          "datatype": 6,
+          "count": 1
+        }
+      ],
+      "receipt_minus_header_ms": {
+        "min": 136.317385,
+        "p50": 141.115823,
+        "p95": 144.891586,
+        "max": 149.113764
+      }
+    }
+  },
+  "calibration": {
+    "width": 1920,
+    "height": 1200,
+    "K": [
+      880.5002462798248,
+      0.0,
+      926.3907414101501,
+      0.0,
+      878.7256088191087,
+      578.7613239188637,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "status": "calibrated",
+    "allow_approximate": false,
+    "image_rectified": true,
+    "calibration_source": "/blackfly_s/cam0/camera_info.P",
+    "calibration_timestamp_ns": 1796890552711024545,
+    "calibration_frame": "cam0",
+    "calibration_notes": [
+      "Use recorded P on the already rectified image; raw distortion coefficients are not applied again.",
+      "CameraInfo.R is not a valid rotation (the supplied recordings contain zeros); it is not used to project an already rectified image."
+    ],
+    "raw_camera_K": [
+      880.5002462798248,
+      0.0,
+      926.3907414101501,
+      0.0,
+      878.7256088191087,
+      578.7613239188637,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "raw_distortion": [
+      -0.33127839152606703,
+      0.1259927873847974,
+      -0.0005227823408937025,
+      -0.00010182380205610319,
+      -0.02330726120760963
+    ]
+  },
+  "receipt_duration_s": 26.044813857,
+  "selected_clock_duration_s": 26.091242423,
+  "nearest_frame_comparison": {
+    "/velodyne/points_raw": {
+      "receipt": {
+        "selected_clock_absolute_delta_ms": {
+          "min": 4.591923,
+          "p50": 13.096517,
+          "p95": 16.8818661,
+          "max": 17.90425
+        },
+        "recorded_header_absolute_delta_ms": {
+          "min": 36.071478,
+          "p50": 37.254457,
+          "p95": 39.7040462,
+          "max": 40.115352
+        }
+      },
+      "sensor_header": {
+        "selected_clock_absolute_delta_ms": {
+          "min": 36.071478,
+          "p50": 37.254457,
+          "p95": 39.7040462,
+          "max": 40.115352
+        },
+        "recorded_header_absolute_delta_ms": {
+          "min": 36.071478,
+          "p50": 37.254457,
+          "p95": 39.7040462,
+          "max": 40.115352
+        }
+      }
+    },
+    "/PointCloudDetection": {
+      "receipt": {
+        "selected_clock_absolute_delta_ms": {
+          "min": 8.051416,
+          "p50": 21.865134,
+          "p95": 25.1527298,
+          "max": 25.917109
+        },
+        "recorded_header_absolute_delta_ms": {
+          "min": 62.308463,
+          "p50": 113.068651,
+          "p95": 116.103746,
+          "max": 116.966423
+        }
+      },
+      "sensor_header": {
+        "selected_clock_absolute_delta_ms": {
+          "min": 12.296845,
+          "p50": 14.886781,
+          "p95": 16.6356612,
+          "max": 17.478465
+        },
+        "recorded_header_absolute_delta_ms": {
+          "min": 12.296845,
+          "p50": 14.886781,
+          "p95": 16.6356612,
+          "max": 17.478465
+        }
+      }
+    }
+  },
+  "camera_info_consistency": {
+    "unique_projections": 1,
+    "dimensions": [
+      [
+        1920,
+        1200
+      ]
+    ],
+    "frames": [
+      "cam0"
+    ]
+  },
+  "static_transforms": [
+    {
+      "parent": "velodyne",
+      "child": "cam0",
+      "translation": [
+        0.692,
+        0.0,
+        -0.18
+      ],
+      "quaternion": [
+        -0.5343302749739842,
+        0.5433569000732584,
+        -0.46407345948726086,
+        0.4515420917129775
+      ]
+    },
+    {
+      "parent": "velodyne",
+      "child": "os_lidar",
+      "translation": [
+        0.0,
+        0.0,
+        0.078296
+      ],
+      "quaternion": [
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    {
+      "parent": "velodyne",
+      "child": "os_imu",
+      "translation": [
+        -0.006253,
+        0.011775,
+        0.011644999999999999
+      ],
+      "quaternion": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    {
+      "parent": "velodyne",
+      "child": "radar",
+      "translation": [
+        1.563,
+        0.0,
+        -0.867
+      ],
+      "quaternion": [
+        0.0002324605837070069,
+        0.007496326260071177,
+        -0.03099416334062899,
+        0.9994914271235616
+      ]
+    }
+  ],
+  "external_autoware_calibration": {
+    "file": "/home/kshitij0/Downloads/camera_front_center_autoware_camera_calibration.yaml",
+    "sha256": "ff20d05cb9cf8a4d9e850cd6637555405d7fe13f1e2ffde75e7d447959010004",
+    "width": 1920,
+    "height": 1200,
+    "raw_K": [
+      880.5002462798248,
+      0.0,
+      926.3907414101501,
+      0.0,
+      878.7256088191087,
+      578.7613239188637,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "D": [
+      -0.33127839152606703,
+      0.1259927873847974,
+      -0.0005227823408937025,
+      -0.00010182380205610319,
+      -0.02330726120760963
+    ],
+    "matches_recorded_raw_K": true,
+    "matches_recorded_dimensions": true,
+    "note": "Autoware identity extrinsic is not used. Sensor extrinsics come from recorded /tf_static."
+  },
+  "interpretation": "Timestamp differences and calibration metadata compatibility are measured; detection accuracy and hardware clock synchronization are not established by this audit."
+}

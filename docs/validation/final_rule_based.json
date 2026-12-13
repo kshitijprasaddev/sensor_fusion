@@ -1,0 +1,208 @@
+{
+  "profile": "rule_based",
+  "dataset_scope": "December GPU replays; frame-level counts without independent reference annotations",
+  "environment": {
+    "gpu": "NVIDIA RTX 4060 Laptop GPU",
+    "ros": "Humble",
+    "tensorrt": "8.6.1",
+    "base": "nvcr.io/nvidia/tensorrt:23.08-py3"
+  },
+  "replays": [
+    {
+      "bag": "studentProject_0.db3",
+      "frames": 393,
+      "skipped_no_lidar": 0,
+      "timestamp_policy": "sensor_header",
+      "latency_ms": {
+        "p50": 61.59887800004071,
+        "p95": 71.39008200001626,
+        "max": 593.3786420000615
+      },
+      "totals": {
+        "camera_detections": 588,
+        "lidar_objects": 1982,
+        "radar_objects": 31275,
+        "camera_matches": 208,
+        "radar_matches": 202,
+        "three_sensor_objects": 202,
+        "lidar_raw_objects": 3780,
+        "lidar_rejected_objects": 1798,
+        "camera_out_of_view": 1144,
+        "measured_tracks": 1636,
+        "frames_with_camera_match": 184
+      },
+      "unique_confirmed_tracks": 147,
+      "weights_sha256": "02190707c4789e15bbbdbadffa5c8609d10ebb3bf574e967215343e9ccfb7710"
+    },
+    {
+      "bag": "studentProject3_0(1).db3",
+      "frames": 259,
+      "skipped_no_lidar": 0,
+      "timestamp_policy": "sensor_header",
+      "latency_ms": {
+        "p50": 63.44044499996926,
+        "p95": 70.07171290001679,
+        "max": 587.0669220000764
+      },
+      "totals": {
+        "camera_detections": 480,
+        "lidar_objects": 1670,
+        "radar_objects": 19663,
+        "camera_matches": 34,
+        "radar_matches": 34,
+        "three_sensor_objects": 34,
+        "lidar_raw_objects": 2690,
+        "lidar_rejected_objects": 1020,
+        "camera_out_of_view": 929,
+        "measured_tracks": 1578,
+        "frames_with_camera_match": 34
+      },
+      "unique_confirmed_tracks": 47,
+      "weights_sha256": "02190707c4789e15bbbdbadffa5c8609d10ebb3bf574e967215343e9ccfb7710"
+    }
+  ],
+  "worked_frame_bag1": {
+    "frame": 179,
+    "raw_lidar_points": 65536,
+    "raw_radar_points": 234,
+    "camera_detections": [
+      {
+        "xyxy": [
+          1115.276611328125,
+          407.1422424316406,
+          1763.132080078125,
+          750.8350830078125
+        ],
+        "label": "car",
+        "confidence": 0.9257676601409912
+      },
+      {
+        "xyxy": [
+          964.2116088867188,
+          402.72509765625,
+          1050.6588134765625,
+          593.9869995117188
+        ],
+        "label": "person",
+        "confidence": 0.6654106378555298
+      },
+      {
+        "xyxy": [
+          847.7719116210938,
+          405.81982421875,
+          892.2269897460938,
+          522.0671997070312
+        ],
+        "label": "person",
+        "confidence": 0.6610488891601562
+      }
+    ],
+    "camera_lidar_matches": [
+      {
+        "lidar_index": 0,
+        "camera_index": 0,
+        "camera_xyxy": [
+          1115.276611328125,
+          407.1422424316406,
+          1763.132080078125,
+          750.8350830078125
+        ],
+        "projected_xyxy": [
+          1093.7355840573778,
+          361.1250012238298,
+          1920.0,
+          816.0102444946885
+        ],
+        "iou": 0.592417278313815
+      },
+      {
+        "lidar_index": 5,
+        "camera_index": 1,
+        "camera_xyxy": [
+          964.2116088867188,
+          402.72509765625,
+          1050.6588134765625,
+          593.9869995117188
+        ],
+        "projected_xyxy": [
+          954.5780030766919,
+          367.52683022941943,
+          1040.5249559367471,
+          577.4576124275728
+        ],
+        "iou": 0.6277224876238328
+      }
+    ],
+    "retained_radar_tokens": 71,
+    "radar_support": [
+      {
+        "lidar_index": 0,
+        "point_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          9
+        ],
+        "point_count": 6,
+        "nearest_distance_m": 0.054535470711095636,
+        "radial_velocity_sensor": -0.259629026055336
+      },
+      {
+        "lidar_index": 5,
+        "point_indices": [
+          5,
+          6,
+          8,
+          10,
+          11
+        ],
+        "point_count": 5,
+        "nearest_distance_m": 0.20312642618237664,
+        "radial_velocity_sensor": -0.48846739530563354
+      }
+    ],
+    "example_token": {
+      "columns": [
+        "x_m",
+        "y_m",
+        "z_m",
+        "recorded_radial_velocity",
+        "recorded_rcs",
+        "radar_range_m",
+        "radar_azimuth_rad",
+        "radar_elevation_rad"
+      ],
+      "values": [
+        3.898823403795152,
+        -1.8014083501397105,
+        -1.6765545584562185,
+        -0.23538310825824738,
+        9.0,
+        3.0588431801561007,
+        -0.5926899164147205,
+        -0.25541943957912105
+      ],
+      "velocity_and_rcs_valid": [
+        true,
+        true
+      ],
+      "index": 0
+    }
+  },
+  "camera_mask_check": {
+    "frames": 110,
+    "matches": 57,
+    "radar_supported": 51,
+    "compared_fields": [
+      "frame",
+      "camera_detections",
+      "lidar_objects",
+      "camera_matches",
+      "radar_matches",
+      "tracks"
+    ],
+    "observed_counts_equal": true
+  }
+}
