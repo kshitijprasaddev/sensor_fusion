@@ -94,6 +94,26 @@ docker exec group8-rviz bash -lc 'source /opt/ros/humble/setup.bash && ros2 topi
 
 The main output is a 3D box, class, ID, estimated relative velocity and sensor support for each published track. A LiDAR-only track can remain visible outside the camera view. The camera overlay, point clouds and boxes are different views of the same replay.
 
+### Read ROS messages from the April bags
+
+Keep one of the April `rule-demo` commands running from the [live demo section](#live-demo-on-all-four-bags). In a second terminal, enter that same container so the ROS commands use its middleware and domain:
+
+```bash
+docker exec -it group8-rviz bash
+source /opt/ros/humble/setup.bash
+ros2 topic list
+
+# Headers of recorded camera, LiDAR and radar messages
+ros2 topic echo --once --qos-reliability best_effort --field header /blackfly_s/cam0/image_rectified
+ros2 topic echo --once --qos-reliability best_effort --field header /velodyne/points_raw
+ros2 topic echo --once --qos-reliability best_effort --field header /PointCloudDetection
+
+# Track IDs, positions, velocities and sensor support
+ros2 topic echo --once --field data /fusion/tracks
+```
+
+`--field header` prints the timestamp and frame ID. Omit it to inspect a full sensor message. The April replay preserves the sensor payloads and restamps their headers to the bag receipt clock used for fusion. `/fusion/metrics` contains counters and timing, while `/fusion/tracks` carries the computed tracks. When a single sample contains `"tracks": []`, run the echo again during the scene or remove `--once` to watch successive frames. [Topic definitions and pipeline rules](PIPELINE_RULES.md#7-what-the-demo-publishes)
+
 ## Questions the supervisor might ask
 
 **What type of fusion is this?** Object-level fusion, often called late fusion. Camera and LiDAR produce their detections first. We then associate those detections and attach nearby radar returns as supporting measurements.
