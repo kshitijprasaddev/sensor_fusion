@@ -2,7 +2,7 @@
 
 ROS 2 replays a recorded sensor rig and publishes **3D road-user tracks in the `velodyne` frame**. YOLO11n supplies camera detections and VoxelNeXt supplies 3D LiDAR proposals. Geometry associates the sensors, and a Kalman filter estimates position and velocity relative to the rig.
 
-[Final report and LaTeX source](docs/final/README.md) · [Run and record the demo](docs/final/README.md#run-the-demo) · [Stage recordings and screenshots](docs/final/README.md#stage-evidence)
+[Presentation guide and four demo commands](docs/final/PRESENTATION_GUIDE.md) · [Final report and LaTeX source](docs/final/README.md) · [Run and record the demo](docs/final/README.md#run-the-demo) · [Stage recordings and screenshots](docs/final/README.md#stage-evidence)
 
 [![RViz preview of the December recording](docs/final/media/rviz-preview.gif)](docs/final/README.md#stage-evidence)
 

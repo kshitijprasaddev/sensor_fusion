@@ -1,5 +1,7 @@
 # Neural pipeline: architecture, training and operation
 
+> This page documents the earlier learned-fusion experiment. The final presentation uses the rule-based profile. [Final presentation guide](final/PRESENTATION_GUIDE.md)
+
 **Version note:** the detailed architecture and training measurements below
 describe v1 unless stated otherwise. The default now loads v2. Its changed
 encoders, losses, split rules and measurements are documented in
