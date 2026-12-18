@@ -1,6 +1,6 @@
 # Rule-based sensor fusion
 
-[Presentation guide and four demo commands](PRESENTATION_GUIDE.md) · [Final report (PDF)](report.pdf) · [LaTeX source](main.tex) · [December data and calibration audit](NEW_DATA_AUDIT.md)
+[Detailed pipeline and tracking rules](PIPELINE_RULES.md) · [Presentation guide and four demo commands](PRESENTATION_GUIDE.md) · [Final report (PDF)](report.pdf) · [LaTeX source](main.tex) · [December data and calibration audit](NEW_DATA_AUDIT.md)
 
 The branch uses pretrained object detectors, explicit geometric association and a 3D Kalman filter. The rule path trains no model on the project bags. SAM masks are optional. The previous QueryFusion and GRU profile remains runnable for comparison.
 

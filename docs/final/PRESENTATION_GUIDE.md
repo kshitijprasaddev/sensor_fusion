@@ -1,6 +1,6 @@
 # Final presentation guide
 
-[Two-minute script](#two-minute-script) · [Why the boxes flicker](#why-the-boxes-flicker) · [Stage screenshots and clips](README.md#stage-evidence) · [Final report](report.pdf)
+[Detailed pipeline and tracking rules](PIPELINE_RULES.md) · [Two-minute script](#two-minute-script) · [Why the boxes flicker](#why-the-boxes-flicker) · [Stage screenshots and clips](README.md#stage-evidence) · [Final report](report.pdf)
 
 ## Two-minute script
 
