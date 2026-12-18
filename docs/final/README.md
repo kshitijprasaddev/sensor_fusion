@@ -46,6 +46,8 @@ docker exec group8-rviz bash -lc 'source /opt/ros/humble/setup.bash && ros2 topi
 
 ## Stage evidence
 
+For the complete processed replay and RViz capture for each of the four recordings, open the [presentation playback table](PRESENTATION_GUIDE.md#recordings-and-results).
+
 | Stage | Screenshot | Recording |
 | --- | --- | --- |
 | Recorded sensor inputs | [Bag 1](media/bag1-inputs.jpg), [Bag 3](media/bag3-inputs.jpg) | [Two raw camera streams](media/new-inputs.mp4) |

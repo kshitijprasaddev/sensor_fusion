@@ -1,0 +1,109 @@
+{
+  "profile": "rule_based",
+  "camera_masks": false,
+  "decoder_and_runtime": "ROS 2 Humble in the NVIDIA TensorRT 23.08 Docker image",
+  "meaning": "Counts from the full offline replays, per frame rather than distinct real objects. RViz screen captures are separate UI recordings.",
+  "total_camera_frames_processed": 1049,
+  "recordings": [
+    {
+      "bag": "December Bag 1",
+      "recording_relative_to_downloads": "studentProject_0.db3",
+      "camera_frames_processed": 393,
+      "camera_frames_skipped_for_missing_lidar": 0,
+      "calibration_status": "calibrated",
+      "timestamp_policy": "sensor_header",
+      "camera_lidar_matches": 208,
+      "matches_with_radar_support": 202,
+      "first_frame_with_a_camera_lidar_match": 27,
+      "presentation_cue": {
+        "shown_frame": 179,
+        "seconds": 17.8
+      },
+      "processed_video": {
+        "path": "docs/final/media/final.mp4",
+        "frames": 393,
+        "seconds": 39.3
+      },
+      "rviz_screen_recording": {
+        "path": "docs/final/media/rviz.mp4",
+        "frames": 900,
+        "seconds": 60.0
+      }
+    },
+    {
+      "bag": "December Bag 3",
+      "recording_relative_to_downloads": "studentProject3_0(1).db3",
+      "camera_frames_processed": 259,
+      "camera_frames_skipped_for_missing_lidar": 0,
+      "calibration_status": "calibrated",
+      "timestamp_policy": "sensor_header",
+      "camera_lidar_matches": 34,
+      "matches_with_radar_support": 34,
+      "first_frame_with_a_camera_lidar_match": 67,
+      "presentation_cue": {
+        "shown_frame": 144,
+        "seconds": 14.3
+      },
+      "processed_video": {
+        "path": "docs/final/media/four-bags/december-3-fusion.mp4",
+        "frames": 259,
+        "seconds": 25.9
+      },
+      "rviz_screen_recording": {
+        "path": "docs/final/media/four-bags/december-3-rviz.mp4",
+        "frames": 825,
+        "seconds": 55.0
+      }
+    },
+    {
+      "bag": "April A",
+      "recording_relative_to_downloads": "studentProject1/studentProject/studentProject_0.db3",
+      "camera_frames_processed": 235,
+      "camera_frames_skipped_for_missing_lidar": 0,
+      "calibration_status": "approximate",
+      "timestamp_policy": "receipt",
+      "camera_lidar_matches": 217,
+      "matches_with_radar_support": 207,
+      "first_frame_with_a_camera_lidar_match": 1,
+      "presentation_cue": {
+        "shown_frame": 112,
+        "seconds": 11.1
+      },
+      "processed_video": {
+        "path": "docs/final/media/four-bags/april-a-fusion.mp4",
+        "frames": 235,
+        "seconds": 23.5
+      },
+      "rviz_screen_recording": {
+        "path": "docs/final/media/four-bags/april-a-rviz.mp4",
+        "frames": 765,
+        "seconds": 51.0
+      }
+    },
+    {
+      "bag": "April B",
+      "recording_relative_to_downloads": "studentProject1/studentProject1/studentProject1_0.db3",
+      "camera_frames_processed": 162,
+      "camera_frames_skipped_for_missing_lidar": 0,
+      "calibration_status": "approximate",
+      "timestamp_policy": "receipt",
+      "camera_lidar_matches": 90,
+      "matches_with_radar_support": 83,
+      "first_frame_with_a_camera_lidar_match": 23,
+      "presentation_cue": {
+        "shown_frame": 45,
+        "seconds": 4.4
+      },
+      "processed_video": {
+        "path": "docs/final/media/four-bags/april-b-fusion.mp4",
+        "frames": 162,
+        "seconds": 16.2
+      },
+      "rviz_screen_recording": {
+        "path": "docs/final/media/four-bags/april-b-rviz.mp4",
+        "frames": 600,
+        "seconds": 40.0
+      }
+    }
+  ]
+}
