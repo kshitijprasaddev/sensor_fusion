@@ -1,10 +1,39 @@
 # Final presentation guide
 
-[Stage screenshots and clips](README.md#stage-evidence) · [Final report](report.pdf)
+[Two-minute script](#two-minute-script) · [Why the boxes flicker](#why-the-boxes-flicker) · [Stage screenshots and clips](README.md#stage-evidence) · [Final report](report.pdf)
 
-## Opening script
+## Two-minute script
 
-> We use object-level sensor fusion. YOLO finds objects in the camera image, and VoxelNeXt proposes 3D boxes from the LiDAR. Both detectors use published pretrained weights. We project the LiDAR boxes into the image and match them to the camera boxes using class agreement and overlap. Radar points can support accepted matches. A Kalman filter follows the 3D objects and estimates their motion relative to the sensor rig. This demo uses geometric rules and requires no training on our bags.
+**Opening**
+
+> We pair the sensor messages by time. YOLO finds objects in the image and VoxelNeXt gives us 3D LiDAR boxes. We project those boxes into the image, then match the same classes by overlap. That’s object-level fusion. Hungarian assignment chooses unique pairs, nearby radar returns add support, and the Kalman filter estimates 3D motion across frames. We use published detector weights with no training on these bags. SAM is off for the demo.
+
+**December Bag 1 at 17.8 s, frame 179**
+
+> This car shows the complete pipeline. The camera and projected LiDAR boxes have 0.59 IoU, and six radar points support the match. Watch the nearby pedestrian on the next frame. The camera still sees the person, but the LiDAR proposal scores 0.295, just under the 0.30 cutoff. The 3D box disappears and then comes back as the same track, number 156.
+
+**December Bag 3 at 14.3 s, frame 144**
+
+> Here the camera still sees the pedestrian on the right, but we have no nearby usable LiDAR box for the next three frames. The 3D display has a longer gap. At frame 148, the pedestrian returns with the same ID, number 37.
+
+**April A at 11.1 s, frame 112**
+
+> The April bags use approximate camera intrinsics and receipt timestamps. Here the YOLO car score drops from 0.681 to 0.639 on the next frame, below our 0.65 cutoff. The camera match disappears, while LiDAR keeps publishing car number 1.
+
+**April B at 4.5 s, frames 46–49**
+
+> Watch the same behavior for two frames. The camera scores fall below the cutoff and then recover. The car loses its green highlight, but the gray LiDAR track stays. Its ID is still number 1 when camera support comes back.
+
+**Closing**
+
+> The four bags show the pipeline running end to end. They also show that track visibility and sensor support can fluctuate. We can measure those gaps on replay. To measure detection accuracy and ID switches against the actual objects, we’d need independent labels.
+
+## Why the boxes flicker
+
+- **The whole 3D box disappears.** The active configuration displays tracks with a current LiDAR measurement. The Kalman filter can keep predicting internally for up to 0.7 seconds after the last update, and a short gap can end with the same ID. December Bag 1 frames 179–181 and December Bag 3 frames 144–148 show this. [Tracker code](../../src/group8_fusion/group8_fusion/rule_based.py#L196) · [Three consecutive frames from December Bag 1](media/four-bags/pedestrian-flicker.jpg)
+- **Only the green highlight or label disappears.** The processed clips use green for camera-supported 3D tracks and gray for LiDAR-only tracks. If the YOLO box or its match drops out, the same LiDAR track can stay on screen. For April B, a diagnostic run with a lower camera cutoff exposed car scores of 0.639 and 0.642 on frames 47 and 48. Both are below the demo’s 0.65 setting. [April B replay](media/four-bags/april-b-fusion.mp4) · [Display code](../../scripts/rule_evidence.py#L177)
+
+**What I’d improve first.** For short gaps, display a faded box labelled **predicted** for two or three frames, with a consistent color for the track ID and a separate badge for current sensor support. Check whether this reduces visible gaps while keeping temporary predictions easy to distinguish from fresh observations. Keep the measured-only replays for comparison.
 
 ## Live demo on all four bags
 
